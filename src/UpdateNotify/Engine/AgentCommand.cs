@@ -63,6 +63,7 @@ public static class AgentCommand
     private static void WaitThenRestart(JobSpec job, JobPaths paths, JobState state)
     {
         DateTimeOffset? nobodySince = null;
+        DateTimeOffset lastLoop = DateTimeOffset.MinValue;
         while (true)
         {
             if (Detector.IsUpToDate(job.Detect, out string detail))
@@ -72,8 +73,20 @@ public static class AgentCommand
                 return;
             }
             var now = DateTimeOffset.UtcNow;
-            if (Machine.SomeoneSignedIn()) nobodySince = null;
+            bool someone = Machine.SomeoneSignedIn();
+            if (someone) nobodySince = null;
             else nobodySince ??= now;
+
+            // The restart time passed while this agent wasn't running (PC off or asleep). Someone is there now and
+            // hasn't seen the countdown: give them the full countdown instead of restarting under their hands.
+            bool justStartedOrWoke = now - lastLoop > TimeSpan.FromMinutes(1);
+            lastLoop = now;
+            if (now >= state.RestartAt && someone && justStartedOrWoke)
+            {
+                state = state with { RestartAt = now.AddMinutes(job.IfInstallFails.CountdownMinutes).AddSeconds(30) };
+                Machine.WriteState(paths, state with { Detail = "restart time had passed while the PC was off or asleep: countdown restarted" });
+                Tasks.Start(paths.NotifyTaskName);
+            }
 
             string? reason = null;
             if (Machine.TakeRequest(paths, Requests.RestartNow)) reason = "the user clicked Restart now";
