@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/UpdateNotify.Core/UpdateNotify.Core.csproj" />
+    <Project Path="src/UpdateNotify/UpdateNotify.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/UpdateNotify.Core.Tests/UpdateNotify.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,12 @@
+bin/
+obj/
+out/
+.vs/
+*.user
+*.binlog
+TestResults/
+# Installers and vendor scripts are never committed: each package folder gets them from IT's own copy.
+examples/**/*.exe
+examples/**/*.msi
+examples/**/forcepoint_vpn_client_uninstaller.ps1
+*.intunewin

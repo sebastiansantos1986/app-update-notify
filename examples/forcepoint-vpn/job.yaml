@@ -1,0 +1,48 @@
+# Forcepoint VPN Client 6.10/6.11 -> 6.12.1.2012
+#
+# Most PCs upgrade silently. On some, the 6.12 installer's driver safety check (Forcepoint VPN-1249) blocks
+# the upgrade and the installer hangs. Then the user is told, the PC restarts within the hour (sooner if they
+# click "Restart now"), Forcepoint's clean-up (KB 000012180) runs just before the restart, and 6.12.1 installs
+# after the restart with the gateway settings put back.
+#
+# Package folder (UpdateNotify.exe and this file, plus):
+#   Forcepoint-VPN-Client-6.12.1.2012.exe     from Forcepoint
+#   forcepoint_vpn_client_uninstaller.ps1     from Forcepoint KB 000012180 (not in this repo)
+#   Before-Restart.ps1, After-Install.ps1     in this folder
+
+id: forcepoint-vpn-6.12.1
+app_name: Forcepoint VPN Client
+short_name: VPN
+target_version: 6.12.1.2012
+
+detect:
+  file: 'C:\Program Files (x86)\Forcepoint\VPN Client\sgvpn.exe'
+  min_version: 6.12.1.2012
+  msi_product_code: '{AB81D157-179E-4263-8983-946E14B34D76}'
+
+install:
+  file: Forcepoint-VPN-Client-6.12.1.2012.exe
+  sha256: 3acdba52e1ce96d699f892eef00451d8d4ec031e195576697ac86ad5f4147792
+  args: '/quiet /norestart /log "{logs}\install.log"'
+  success_codes: [0, 3010, 1641]
+  timeout_minutes: 15
+  # The driver check shows a message box nobody can see (the install runs as SYSTEM), so the installer
+  # would hang until the time limit. This line in the MSI log means it is stuck: stop it at once.
+  blocked_when:
+    log_files: '{logs}\install_*BasePackageX64*.log'
+    log_text: Stopping installation to prevent damage
+    stop_processes: [msiexec.exe]
+
+if_install_fails:
+  action: restart_and_retry
+  before_restart: Before-Restart.ps1
+  after_install: After-Install.ps1
+  restart_in_minutes: 60
+  countdown_minutes: 15
+  remind_every_minutes: 15
+
+screens:
+  app_title: IT Software Updates
+  help_text: Questions? Contact the IT Service Desk.
+  accent: '#1D252C'
+  open_app: 'C:\Program Files (x86)\Forcepoint\VPN Client\sggui.exe'

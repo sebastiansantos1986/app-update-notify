@@ -1,0 +1,105 @@
+name: build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  VERSION: 1.0.${{ github.run_number }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check PowerShell scripts parse
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem -Recurse -File -Filter *.ps1) {
+            $t = $null; $e = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$t, [ref]$e)
+            if ($e.Count) { $bad++; $e | ForEach-Object { Write-Host "::error file=$($f.FullName),line=$($_.Extent.StartLineNumber)::$($_.Message)" } }
+            else { Write-Host "ok $($f.FullName)" }
+          }
+          if ($bad) { throw "$bad PowerShell file(s) do not parse" }
+
+      - name: Build
+        run: dotnet build UpdateNotify.slnx -c Release -p:UpdateNotifyVersion=$env:VERSION
+
+      - name: Test
+        run: dotnet test UpdateNotify.slnx -c Release --no-build --logger "console;verbosity=normal"
+
+      - name: Publish UpdateNotify.exe (one self-contained file)
+        run: |
+          dotnet publish src/UpdateNotify/UpdateNotify.csproj -c Release -p:UpdateNotifyVersion=$env:VERSION -o out/publish
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = Get-Item out/publish/UpdateNotify.exe
+          "{0:N1} MB, file version {1}" -f ($exe.Length / 1MB), $exe.VersionInfo.FileVersion | Write-Host
+
+      - name: Smoke test the exe
+        run: |
+          $exe = (Resolve-Path out/publish/UpdateNotify.exe).Path
+          $out = & $exe validate examples/forcepoint-vpn/job.yaml | Out-String
+          Write-Host $out
+          # The installer and Forcepoint's script are not in the repo, so validate must report exactly that.
+          if ($out -notmatch 'Forcepoint-VPN-Client-6.12.1.2012.exe is not next to job.yaml') { throw 'validate did not run as expected' }
+          & $exe detect-script examples/forcepoint-vpn/job.yaml | Out-Host
+          $detect = Get-Content examples/forcepoint-vpn/Detect-forcepoint-vpn-6.12.1.ps1 -Raw
+          if ($detect -notmatch 'AB81D157') { throw 'detection script is wrong' }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File examples/forcepoint-vpn/Detect-forcepoint-vpn-6.12.1.ps1
+          if ($LASTEXITCODE -ne 1) { throw 'detection should say "not installed" on the build machine' }
+          Remove-Item examples/forcepoint-vpn/Detect-forcepoint-vpn-6.12.1.ps1
+          & $exe help | Out-Host
+
+      - name: Gather the release folder
+        run: |
+          $r = 'out/UpdateNotify'
+          New-Item -ItemType Directory -Path $r, "$r/tools", "$r/docs", "$r/examples" -Force | Out-Null
+          Copy-Item out/publish/UpdateNotify.exe $r
+          Copy-Item README.md $r
+          Copy-Item docs/*.md "$r/docs"
+          Copy-Item tools/*.ps1 "$r/tools"
+          Copy-Item examples/* "$r/examples" -Recurse
+          (Get-FileHash "$r/UpdateNotify.exe" -Algorithm SHA256).Hash | Out-File "$r/UpdateNotify.exe.sha256" -Encoding ascii
+          Compress-Archive -Path "$r/*" -DestinationPath "out/UpdateNotify-$env:VERSION.zip"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: UpdateNotify-${{ env.VERSION }}
+          path: out/UpdateNotify
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: dl
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dl/UpdateNotify-*
+          zip -r ../../UpdateNotify.zip .
+          cd ../..
+          gh release create "${GITHUB_REF_NAME}" UpdateNotify.zip --repo "${GITHUB_REPOSITORY}" --title "UpdateNotify ${GITHUB_REF_NAME}" --generate-notes

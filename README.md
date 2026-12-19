@@ -1,0 +1,104 @@
+# UpdateNotify
+
+Push an app update through Intune. If it installs silently, users never notice. If it needs a restart,
+users get a clear, Forcepoint-branded notice and the PC restarts at a set time (or sooner if they choose).
+The update then finishes after the restart, and they see "done".
+
+**One exe and one settings file per update.** UpdateNotify.exe has no app-specific code. Each update is
+an Intune package folder:
+
+```
+forcepoint-vpn\
+  UpdateNotify.exe                         the same file for every update
+  job.yaml                                 what to install and what to tell users
+  Forcepoint-VPN-Client-6.12.1.2012.exe    the vendor installer
+  Before-Restart.ps1, After-Install.ps1    optional steps (here: Forcepoint's clean-up, restore settings)
+```
+
+## What users see
+
+Users see nothing at all when the normal silent install works. Otherwise they see these screens:
+
+| | Screen | When |
+|---|---|---|
+| 1 | **Notice** (bottom-right): "Your VPN needs a security update. Save your work. Your PC restarts automatically at 3:00 PM." **Restart now** / **Details** | Right away, then every 15 min |
+| 2 | **Update needed**: what they have, what they're getting, the restart time, **Restart now** | Details |
+| 3 | **Countdown**: 15:00 → 0:00, stays on top, can't be closed, **Restart now** | Last 15 min |
+| 4 | **Done**: "Your VPN is up to date", **Open VPN** | After the restart |
+
+There is no postpone. The times, the words, the logo and the colour all come from job.yaml. Run
+`UpdateNotify.exe preview job.yaml` to see every screen on your own PC; it installs and restarts nothing.
+
+## Make a package (5 minutes)
+
+1. Download the latest build (GitHub > Actions > build > artifact **UpdateNotify-1.0.N**). It contains
+   UpdateNotify.exe, these docs, `tools\` and `examples\`.
+2. Copy an example folder (e.g. `examples\forcepoint-vpn`) and add the vendor installer to it.
+3. Edit `job.yaml`. Every setting is explained in [docs/JOB-YAML.md](docs/JOB-YAML.md). For the installer's
+   SHA-256: `.\UpdateNotify.exe hash .\Setup.exe | Out-Host`.
+4. Build the package:
+   ```powershell
+   .\tools\New-UpdatePackage.ps1 -JobFolder .\my-update -UpdateNotifyExe .\UpdateNotify.exe
+   ```
+   This checks job.yaml and every file it names, writes the Intune detection script and builds the
+   `.intunewin` file (with Microsoft's IntuneWinAppUtil.exe). It then prints the exact Intune settings.
+5. In Intune, add the Win32 app with those settings ([docs/INTUNE.md](docs/INTUNE.md)) and assign it to a
+   pilot group first.
+
+## Admin commands
+
+Run these in PowerShell and add `| Out-Host` so PowerShell waits for the output:
+
+| Command | What it does |
+|---|---|
+| `UpdateNotify.exe validate job.yaml` | Finds mistakes (with line numbers) and explains, step by step, what the job will do |
+| `UpdateNotify.exe preview job.yaml` | Shows every screen with this job's words and branding |
+| `UpdateNotify.exe detect-script job.yaml` | Writes the Intune detection script |
+| `UpdateNotify.exe hash <file>` | SHA-256 for `install.sha256` |
+| `UpdateNotify.exe status` | Where each job is on this PC (as admin) |
+| `UpdateNotify.exe reset --id <id>` | Forgets a job on this PC: tasks, state, package copy (as admin) |
+
+## How it works on a PC
+
+Intune runs `UpdateNotify.exe install` as SYSTEM:
+
+1. Already up to date: exit 0.
+2. Runs the installer silently. If `install.blocked_when` is set and the installer log shows it is stuck,
+   it is stopped right away instead of hanging until the time limit. If the install works, exit 0.
+3. If it doesn't work and `if_install_fails.action` is `restart_and_retry`:
+   - The package is copied to `C:\ProgramData\UpdateNotify\<id>\package`.
+   - Two scheduled tasks are registered under `\UpdateNotify\` in Task Scheduler:
+     - an **agent** that runs as SYSTEM, now and at startup
+     - **screens** that run as the signed-in user, now and at sign-in
+   - The install command exits 3010 (restart pending).
+4. The agent restarts the PC when any of these happens:
+   - the user clicks Restart now
+   - the restart time comes
+   - nobody has been signed in for 5 minutes
+
+   Just before the restart it runs `before_restart`. After the restart it installs, checks the result,
+   runs `after_install`, and the user sees **Done**, or **Didn't finish** if the install failed. Once the
+   user closes that screen, the tasks and the package copy are removed. Logs stay.
+
+Everything is logged to `C:\ProgramData\UpdateNotify\<id>\logs\updatenotify.log`, along with the
+installer's own logs.
+
+**Safety:**
+- The screens run unelevated. All they can do is ask the agent to restart sooner, by leaving a file in
+  the only folder users can write to.
+- The installer runs only if its SHA-256 matches job.yaml.
+- Job folders that a non-admin could have prepared are moved aside, not trusted.
+- After 2 failed restart-and-retry attempts on a PC, the job stops and reports failure until an admin
+  runs `reset`.
+
+## Build from source
+
+GitHub Actions builds and tests every push on Windows (`.github/workflows/build.yml`). Pushing a tag like
+`v1.0.0` also creates a release. Locally, with the .NET 10 SDK:
+
+```
+dotnet test UpdateNotify.slnx
+dotnet publish src/UpdateNotify/UpdateNotify.csproj -c Release -o out
+```
+
+The screens and the YAML parser come from [PUSH for Windows](https://github.com/sebastiansantos1986/push-windows).

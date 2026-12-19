@@ -1,0 +1,23 @@
+<ui:ScreenWindow x:Class="UpdateNotify.Ui.ResultWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="clr-namespace:UpdateNotify.Ui"
+                 Width="700" SizeToContent="Height">
+    <!-- Shown once after the restart: "up to date" or "didn't finish". -->
+    <StackPanel Margin="48,30,48,34">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+            <Image x:Name="BrandLogo" Width="14" Height="18" Stretch="Uniform" VerticalAlignment="Center" />
+            <TextBlock x:Name="BrandText" Margin="8,0,0,0" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" />
+        </StackPanel>
+        <Border x:Name="IconCircle" Width="72" Height="72" CornerRadius="36" Margin="0,18,0,0">
+            <ui:StrokeIcon x:Name="StatusIcon" Width="34" Height="34" StrokeThickness="2.2" />
+        </Border>
+        <TextBlock x:Name="Heading" Style="{StaticResource Text.Title}" FontSize="24" TextAlignment="Center" Margin="0,18,0,0" />
+        <TextBlock x:Name="Body" Style="{StaticResource Text.Body}" FontSize="15" TextAlignment="Center" Margin="0,10,0,0" MaxWidth="540" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+            <Button x:Name="CloseButton" Style="{StaticResource Button.Secondary}" Content="Close" Click="OnClose" />
+            <Button x:Name="OpenButton" Style="{StaticResource Button.Primary}" Margin="14,0,0,0" Click="OnOpen" />
+        </StackPanel>
+        <TextBlock x:Name="Help" Style="{StaticResource Text.Small}" FontSize="13" HorizontalAlignment="Center" Margin="0,14,0,0" />
+    </StackPanel>
+</ui:ScreenWindow>

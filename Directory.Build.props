@@ -1,0 +1,15 @@
+<Project>
+  <!-- CI passes -p:UpdateNotifyVersion=1.0.<run number>; local builds are 1.0.0. -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <UpdateNotifyVersion Condition="'$(UpdateNotifyVersion)' == ''">1.0.0</UpdateNotifyVersion>
+    <Version>$(UpdateNotifyVersion)</Version>
+    <AssemblyVersion>$(UpdateNotifyVersion).0</AssemblyVersion>
+    <FileVersion>$(UpdateNotifyVersion).0</FileVersion>
+    <Company>Forcepoint IT</Company>
+    <Product>UpdateNotify</Product>
+  </PropertyGroup>
+</Project>
