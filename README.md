@@ -17,19 +17,27 @@ forcepoint-vpn\
 
 ## What users see
 
-Users see nothing at all when the normal silent install works. Otherwise they see these screens:
+Users see nothing at all when the normal silent install works. If the update needs a restart, they see these four
+screens. There is no postpone. The times, the words, the logo and the colour all come from job.yaml.
 
-| | Screen | When |
-|---|---|---|
-| 1 | **Notice** (bottom-right): "Your VPN needs a security update. Save your work. Your PC restarts automatically at 3:00 PM." **Restart now** / **Details** | Right away, then every 15 min |
-| 2 | **Update needed**: what they have, what they're getting, the restart time, **Restart now** | Details |
-| 3 | **Countdown**: 15:00 → 0:00, stays on top, can't be closed, **Restart now** | Last 15 min |
-| 4 | **Done**: "Your VPN is up to date", **Open VPN** | After the restart |
+**1. A notice in the bottom-right corner**, right away, then every 15 minutes if closed:
 
-**User guide with screenshots, ready to share: [docs/USER-GUIDE.md](docs/USER-GUIDE.md).**
+<img src="docs/images/user-guide/1-notice.png" alt="The notice in the bottom-right corner" width="460">
 
-There is no postpone. The times, the words, the logo and the colour all come from job.yaml. Run
-`UpdateNotify.exe preview job.yaml` to see every screen on your own PC; it installs and restarts nothing.
+**2. The update window** (Details): what they have, what they're getting, the restart time:
+
+<img src="docs/images/user-guide/2-update-window.png" alt="The update window" width="700">
+
+**3. The countdown**, for the last 15 minutes. It stays on top and can't be closed:
+
+<img src="docs/images/user-guide/3-countdown.png" alt="The restart countdown" width="700">
+
+**4. Done**, after the restart:
+
+<img src="docs/images/user-guide/4-done.png" alt="Your VPN is up to date" width="700">
+
+User guide to share with users, same screenshots: [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
+Run `UpdateNotify.exe preview job.yaml` to see every screen on your own PC; it installs and restarts nothing.
 
 ## Make a package (5 minutes)
 
