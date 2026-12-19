@@ -26,6 +26,8 @@ Users see nothing at all when the normal silent install works. Otherwise they se
 | 3 | **Countdown**: 15:00 → 0:00, stays on top, can't be closed, **Restart now** | Last 15 min |
 | 4 | **Done**: "Your VPN is up to date", **Open VPN** | After the restart |
 
+**User guide with screenshots, ready to share: [docs/USER-GUIDE.md](docs/USER-GUIDE.md).**
+
 There is no postpone. The times, the words, the logo and the colour all come from job.yaml. Run
 `UpdateNotify.exe preview job.yaml` to see every screen on your own PC; it installs and restarts nothing.
 
