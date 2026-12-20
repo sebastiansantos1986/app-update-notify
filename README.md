@@ -41,8 +41,9 @@ Run `UpdateNotify.exe preview job.yaml` to see every screen on your own PC; it i
 
 ## Make a package (5 minutes)
 
-1. Download the latest build (GitHub > Actions > build > artifact **UpdateNotify-1.0.N**). It contains
-   UpdateNotify.exe, these docs, `tools\` and `examples\`.
+1. Download the latest build: **[latest successful builds](https://github.com/sebastiansantos1986/app-update-notify/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess)**.
+   Open the top run, scroll to **Artifacts** at the bottom of the page and click **UpdateNotify-1.0.N** (you must be
+   signed in to GitHub). It contains UpdateNotify.exe, these docs, `tools\` and `examples\`.
 2. Copy an example folder (e.g. `examples\forcepoint-vpn`) and add the vendor installer to it.
 3. Edit `job.yaml`. Every setting is explained in [docs/JOB-YAML.md](docs/JOB-YAML.md). For the installer's
    SHA-256: `.\UpdateNotify.exe hash .\Setup.exe | Out-Host`.
