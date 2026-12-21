@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using UpdateNotify.Core;
 
 namespace UpdateNotify.Engine;
@@ -18,6 +19,27 @@ public static class InstallCommand
     public const int ExitSuccess = 0;
     public const int ExitRestartPending = 3010;
     public const int ExitFailed = 1603;
+
+    /// <summary>
+    /// After an install that needs no restart there are no screens, so nothing would open the app until the next
+    /// sign-in. If job.yaml asks for it and someone is signed in without it running, start it for them.
+    /// </summary>
+    private static void StartAppForUser(JobSpec job, JobPaths paths)
+    {
+        if (!job.Screens.StartAppAfterInstall || job.Screens.OpenApp is not { } app) return;
+        try
+        {
+            if (!File.Exists(app)) { Log.Warn($"Can't open the app: {app} not found"); return; }
+            if (!Machine.SomeoneSignedIn()) { Log.Info("Nobody is signed in; the app opens at the next sign-in."); return; }
+            var running = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app));
+            bool inUserSession;
+            try { inUserSession = running.Any(p => p.SessionId != 0); }
+            finally { foreach (var p in running) p.Dispose(); }
+            if (inUserSession) { Log.Info($"{Path.GetFileName(app)} is already running for the user."); return; }
+            Tasks.RunForSignedInUser(paths, app, job.Screens.OpenAppArgs);
+        }
+        catch (Exception e) { Log.Warn($"Could not open the app for the user: {e.Message}"); }
+    }
 
     private const int BusyCode = 1618;
     private const int BusyRetries = 3;
@@ -107,7 +129,11 @@ public static class InstallCommand
             if (success && Detector.IsUpToDate(job.Detect, out detail))
             {
                 Log.Info($"Installed and verified: {detail}");
-                if (r.ExitCode is not (3010 or 1641)) return ExitSuccess;
+                if (r.ExitCode is not (3010 or 1641))
+                {
+                    StartAppForUser(job, paths);
+                    return ExitSuccess;
+                }
                 if (!job.PromptForRestart)
                 {
                     Log.Info("The installer asked for a restart; if_restart_needed is 'ignore', so the user is not told.");

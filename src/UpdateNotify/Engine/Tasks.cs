@@ -30,9 +30,21 @@ public static class Tasks
 
     public static void Remove(JobPaths paths)
     {
-        foreach (var name in new[] { paths.NotifyTaskName, paths.AgentTaskName })
+        foreach (var name in new[] { paths.NotifyTaskName, paths.AgentTaskName, paths.OpenAppTaskName })
             SchTasks($"/Delete /TN \"{name}\" /F", out _);
         Log.Info("Removed the scheduled tasks");
+    }
+
+    /// <summary>
+    /// Starts <paramref name="exe"/> for whoever is signed in (we run as SYSTEM, so a plain Process.Start would put it
+    /// in session 0, where nobody sees it). Uses a task with no triggers for the Users group; it stays registered until
+    /// the next clean-up or reset so the app it started is never cut off with it.
+    /// </summary>
+    public static void RunForSignedInUser(JobPaths paths, string exe, string args)
+    {
+        Create(paths.OpenAppTaskName, OpenAppXml(exe, args, paths.JobId));
+        Start(paths.OpenAppTaskName);
+        Log.Info($"Started {Path.GetFileName(exe)} {args} for the signed-in user");
     }
 
     public static bool Exists(string taskName) => SchTasks($"/Query /TN \"{taskName}\"", out _) == 0;
@@ -87,6 +99,27 @@ public static class Tasks
             <Priority>5</Priority>
           </Settings>
           <Actions Context="System"><Exec><Command>{Esc(exe)}</Command><Arguments>agent --id {Esc(id)}</Arguments></Exec></Actions>
+        </Task>
+        """;
+
+    private static string OpenAppXml(string exe, string args, string id) => $"""
+        <?xml version="1.0" encoding="UTF-16"?>
+        <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+          <RegistrationInfo><Description>UpdateNotify: opens the app for the signed-in user after the '{Esc(id)}' update.</Description></RegistrationInfo>
+          <Triggers />
+          <Principals><Principal id="Users"><GroupId>S-1-5-32-545</GroupId><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+          <Settings>
+            <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+            <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+            <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+            <AllowHardTerminate>false</AllowHardTerminate>
+            <AllowStartOnDemand>true</AllowStartOnDemand>
+            <Enabled>true</Enabled>
+            <Hidden>false</Hidden>
+            <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+            <Priority>7</Priority>
+          </Settings>
+          <Actions Context="Users"><Exec><Command>{Esc(exe)}</Command><Arguments>{Esc(args)}</Arguments><WorkingDirectory>{Esc(Path.GetDirectoryName(exe) ?? "")}</WorkingDirectory></Exec></Actions>
         </Task>
         """;
 

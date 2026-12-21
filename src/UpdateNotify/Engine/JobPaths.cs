@@ -28,6 +28,7 @@ public sealed class JobPaths(string jobId)
     /// <summary>Scheduled task names (shown in Task Scheduler under \UpdateNotify\).</summary>
     public string AgentTaskName => $@"\UpdateNotify\{JobId} agent";
     public string NotifyTaskName => $@"\UpdateNotify\{JobId} screens";
+    public string OpenAppTaskName => $@"\UpdateNotify\{JobId} open app";
 
     /// <summary>Replaces {logs}, {package} and {id} in a job.yaml value.</summary>
     public string Expand(string value) =>
