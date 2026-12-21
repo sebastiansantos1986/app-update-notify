@@ -46,7 +46,7 @@ public static partial class JobLoader
         catch (YamlException e) { return Fail(e.Message); }
 
         var r = new Reader();
-        var top = r.Map(root, "", ["id", "app_name", "short_name", "target_version", "detect", "install", "if_install_fails", "screens"]);
+        var top = r.Map(root, "", ["id", "app_name", "short_name", "target_version", "detect", "install", "if_install_fails", "if_restart_needed", "screens"]);
 
         string id = r.Text(top, "id", required: true) ?? "";
         if (id.Length > 0 && !IdPattern().IsMatch(id))
@@ -151,6 +151,10 @@ public static partial class JobLoader
         }
         else r.Warn(top, "if_install_fails", "is not set: if the normal install fails, the job just reports the failure");
 
+        string restartNeeded = r.Text(top, "if_restart_needed") ?? "prompt";
+        if (restartNeeded is not ("prompt" or "ignore"))
+            r.Error(top, "if_restart_needed", "must be 'prompt' (tell the user and restart at the set time) or 'ignore'");
+
         if (install is { TryFirst: false } && fallback.Action == FallbackAction.Fail)
             r.Error(top, "install", "try_first is false and if_install_fails.action is 'fail', so the job would never install anything");
 
@@ -192,6 +196,7 @@ public static partial class JobLoader
             Detect = detect,
             Install = install,
             IfInstallFails = fallback,
+            PromptForRestart = restartNeeded != "ignore",
             Screens = screens,
         };
         return new JobLoadResult(job, r.Errors, r.Warnings);

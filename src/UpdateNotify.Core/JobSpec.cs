@@ -21,6 +21,13 @@ public sealed record JobSpec
     public required DetectSpec Detect { get; init; }
     public required InstallSpec Install { get; init; }
     public required FallbackSpec IfInstallFails { get; init; }
+
+    /// <summary>
+    /// When the install worked but the installer says a restart is needed (exit 3010 or 1641): true (default) shows
+    /// the user the same notice and countdown and restarts at the set time (timings from if_install_fails);
+    /// false just reports "restart pending" to Intune.
+    /// </summary>
+    public bool PromptForRestart { get; init; } = true;
     public required ScreensSpec Screens { get; init; }
 }
 

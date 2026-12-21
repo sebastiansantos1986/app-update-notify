@@ -23,6 +23,14 @@ Placeholders you can use in `install.args` and `install.blocked_when.log_files`:
 | `short_name` | | `VPN` | Used in sentences: "Your **VPN** needs an update". Default: `app_name`. |
 | `target_version` | yes | `6.12.1.2012` | Shown to users ("Updating to VPN 6.12.1"). |
 
+## if_restart_needed: the install worked but needs a restart
+
+Many installers succeed but ask for a restart to finish (exit code 3010 or 1641). The Forcepoint VPN does this.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `if_restart_needed` | `prompt` | `prompt`: the user gets the same notice, reminders and countdown, and the PC restarts at the set time, or sooner on **Restart now**. If the user restarts on their own first, that counts. The timings come from `if_install_fails`. `ignore`: only report "restart pending" (3010) to Intune. |
+
 ## detect: when is a PC up to date?
 
 The same rules are used before installing, after installing, and in the Intune detection script

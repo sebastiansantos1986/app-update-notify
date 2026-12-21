@@ -67,7 +67,7 @@ public class ScreenTextTests
     [Fact]
     public void StateRoundTrips()
     {
-        var s = new JobState { JobId = "x", Phase = JobPhase.WaitingForRestart, RestartAt = DateTimeOffset.UnixEpoch, Attempts = 1 };
+        var s = new JobState { JobId = "x", Phase = JobPhase.WaitingForRestart, RestartAt = DateTimeOffset.UnixEpoch, Attempts = 1, RestartOnly = true };
         var back = JobState.FromJson(s.ToJson());
         Assert.Equal(s, back);
         Assert.Contains("\"WaitingForRestart\"", s.ToJson());

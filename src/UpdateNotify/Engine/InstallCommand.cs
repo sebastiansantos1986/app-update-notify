@@ -46,6 +46,14 @@ public static class InstallCommand
         if (Detector.IsUpToDate(job.Detect, out string detail))
         {
             Log.Info($"Already up to date: {detail}");
+            if (state is { RestartOnly: true, Phase: JobPhase.WaitingForRestart or JobPhase.InstallAfterRestart })
+            {
+                // Installed earlier and waiting for the restart that finishes it: keep the user's notice and countdown going.
+                Log.Info("The restart that finishes the install is still pending; making sure its tasks are running.");
+                Tasks.Start(paths.AgentTaskName);
+                if (state.Phase == JobPhase.WaitingForRestart) Tasks.Start(paths.NotifyTaskName);
+                return ExitSuccess;
+            }
             if (state is { Phase: JobPhase.WaitingForRestart or JobPhase.InstallAfterRestart })
             {
                 Machine.WriteState(paths, state with { Phase = JobPhase.Done, Detail = "already up to date" });
@@ -86,7 +94,15 @@ public static class InstallCommand
             if (success && Detector.IsUpToDate(job.Detect, out detail))
             {
                 Log.Info($"Installed and verified: {detail}");
-                return r.ExitCode is 3010 or 1641 ? ExitRestartPending : ExitSuccess;
+                if (r.ExitCode is not (3010 or 1641)) return ExitSuccess;
+                if (!job.PromptForRestart)
+                {
+                    Log.Info("The installer asked for a restart; if_restart_needed is 'ignore', so the user is not told.");
+                    return ExitRestartPending;
+                }
+                Log.Info("The installer asked for a restart to finish: telling the user and restarting at the set time.");
+                StartWaiting(job, paths, packageSrc, fromVersion, attempts, restartOnly: true);
+                return ExitRestartPending;
             }
             if (r.ExitCode == -1 && !r.Blocked && !r.TimedOut) return ExitFailed; // missing installer or wrong hash: a package problem, not a PC problem
             if (success) Log.Warn($"The installer reported success, but the check says: {detail}");
@@ -100,23 +116,35 @@ public static class InstallCommand
         }
 
         Log.Info("Using the restart-and-retry path: telling the user, restarting at the set time, installing after the restart.");
+        StartWaiting(job, paths, packageSrc, fromVersion, attempts + 1, restartOnly: false);
+        return ExitRestartPending;
+    }
+
+    /// <summary>
+    /// Tells the user and lets the agent restart the PC at the set time (or sooner on "Restart now"): stages the package,
+    /// writes the state, registers and starts the agent and screens tasks. restartOnly: the install already worked and
+    /// only needs the restart (no clean-up, no install afterwards).
+    /// </summary>
+    private static void StartWaiting(JobSpec job, JobPaths paths, string packageSrc, string? fromVersion, int attempts, bool restartOnly)
+    {
         Stage(packageSrc, paths, job);
         Machine.ClearRequests(paths);
         var now = DateTimeOffset.UtcNow;
+        var restartAt = now.AddMinutes(job.IfInstallFails.RestartInMinutes);
         Machine.WriteState(paths, new JobState
         {
             JobId = job.Id,
             Phase = JobPhase.WaitingForRestart,
             NoticeAt = now,
-            RestartAt = now.AddMinutes(job.IfInstallFails.RestartInMinutes),
+            RestartAt = restartAt,
             FromVersion = fromVersion,
-            Attempts = attempts + 1,
-            Detail = $"restart at {now.AddMinutes(job.IfInstallFails.RestartInMinutes).ToLocalTime():HH:mm}",
+            Attempts = attempts,
+            RestartOnly = restartOnly,
+            Detail = $"{(restartOnly ? "installed; restart to finish" : "restart, then install")} at {restartAt.ToLocalTime():HH:mm}",
         });
         Tasks.Register(paths);
         Tasks.Start(paths.AgentTaskName);
         Tasks.Start(paths.NotifyTaskName);
-        return ExitRestartPending;
     }
 
     /// <summary>Copies the package (this exe, job.yaml, installer, scripts, logo) to the job's package folder for after the restart.</summary>

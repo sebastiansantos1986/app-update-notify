@@ -76,6 +76,8 @@ Intune runs `UpdateNotify.exe install` as SYSTEM:
 1. Already up to date: exit 0.
 2. Runs the installer silently. If `install.blocked_when` is set and the installer log shows it is stuck,
    it is stopped right away instead of hanging until the time limit. If the install works, exit 0.
+   If it works but the installer says a restart is needed (3010/1641), the user gets the notice and countdown and
+   the PC restarts at the set time (`if_restart_needed: prompt`, the default). A restart they do themselves counts.
 3. If it doesn't work and `if_install_fails.action` is `restart_and_retry`:
    - The package is copied to `C:\ProgramData\UpdateNotify\<id>\package`.
    - Two scheduled tasks are registered under `\UpdateNotify\` in Task Scheduler:

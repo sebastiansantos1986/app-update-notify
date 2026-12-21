@@ -14,6 +14,9 @@ public static class Machine
         finally { foreach (var p in shells) p.Dispose(); }
     }
 
+    /// <summary>When Windows last started (UTC), from the uptime counter.</summary>
+    public static DateTimeOffset BootTime() => DateTimeOffset.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64);
+
     /// <summary>Restarts now (planned, for an application update). The user already had the notice and countdown.</summary>
     public static void Restart(string reason)
     {

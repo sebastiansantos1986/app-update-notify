@@ -66,7 +66,14 @@ public static class AgentCommand
         DateTimeOffset lastLoop = DateTimeOffset.MinValue;
         while (true)
         {
-            if (Detector.IsUpToDate(job.Detect, out string detail))
+            if (state.RestartOnly && Machine.BootTime() > state.NoticeAt)
+            {
+                // The user restarted the PC themselves after the notice: that finished the install.
+                Machine.WriteState(paths, state with { Phase = JobPhase.Done, Detail = "the PC was restarted after the install" });
+                Tasks.Start(paths.NotifyTaskName);
+                return;
+            }
+            if (!state.RestartOnly && Detector.IsUpToDate(job.Detect, out string detail))
             {
                 Machine.WriteState(paths, state with { Phase = JobPhase.Done, Detail = $"up to date without the restart: {detail}" });
                 Tasks.Start(paths.NotifyTaskName);
@@ -105,7 +112,7 @@ public static class AgentCommand
     private static void RestartForInstall(JobSpec job, JobPaths paths, JobState state, string reason)
     {
         Log.Info($"Getting ready to restart: {reason}");
-        if (job.IfInstallFails.BeforeRestart is { } script)
+        if (!state.RestartOnly && job.IfInstallFails.BeforeRestart is { } script)
         {
             int code = Runner.RunScript(paths, paths.PackageDir, script, "before restart");
             if (code != 0) Log.Warn($"before_restart returned {code}; restarting anyway and trying the install after the restart.");
@@ -122,6 +129,17 @@ public static class AgentCommand
 
     private static void InstallNow(JobSpec job, JobPaths paths, JobState state)
     {
+        if (state.RestartOnly)
+        {
+            // The install already worked before the restart; the restart finished it.
+            bool done = Detector.IsUpToDate(job.Detect, out string check);
+            Machine.WriteState(paths, state with { Phase = done ? JobPhase.Done : JobPhase.Failed, Detail = $"after the restart: {check}" });
+            if (done) Log.Info($"Done after the restart: {check}");
+            else Log.Error($"After the restart the check says: {check}");
+            Tasks.Start(paths.NotifyTaskName);
+            return;
+        }
+
         Log.Info("After the restart: waiting a minute for Windows to settle, then installing.");
         Thread.Sleep(TimeSpan.FromSeconds(60));
 

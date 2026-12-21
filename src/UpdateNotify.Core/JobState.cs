@@ -6,7 +6,8 @@ namespace UpdateNotify.Core;
 /// <summary>Where a job is on a PC. Saved as state.json in the job's folder (C:\ProgramData\UpdateNotify\&lt;id&gt;).</summary>
 public enum JobPhase
 {
-    /// <summary>The user was told; the PC restarts at <see cref="JobState.RestartAt"/> (or sooner if the user chooses).</summary>
+    /// <summary>The user was told; the PC restarts at <see cref="JobState.RestartAt"/> (or sooner if the user chooses).
+    /// Used both when the install failed (restart, then install) and when it worked but needs a restart to finish.</summary>
     WaitingForRestart,
 
     /// <summary>The before-restart step ran and the restart was requested; the install runs at the next startup.</summary>
@@ -37,6 +38,13 @@ public sealed record JobState
     public int Attempts { get; init; }
 
     public const int MaxAttempts = 2;
+
+    /// <summary>
+    /// True when the install already worked but the installer asked for a restart (exit 3010/1641): the user is
+    /// prompted and the PC restarts, but nothing is cleaned up or installed again. A restart the user does
+    /// themselves also counts.
+    /// </summary>
+    public bool RestartOnly { get; init; }
 
     public string? Detail { get; init; }
     public DateTimeOffset UpdatedAt { get; init; }

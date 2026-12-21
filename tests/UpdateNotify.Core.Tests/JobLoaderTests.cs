@@ -109,6 +109,14 @@ public class JobLoaderTests
     }
 
     [Fact]
+    public void RestartPromptIsOnByDefault()
+    {
+        Assert.True(JobLoader.Parse(Minimal).Job!.PromptForRestart);
+        Assert.False(JobLoader.Parse("if_restart_needed: ignore\n" + Minimal).Job!.PromptForRestart);
+        Assert.Contains(JobLoader.Parse("if_restart_needed: later\n" + Minimal).Errors, e => e.Contains("if_restart_needed"));
+    }
+
+    [Fact]
     public void UnknownActionIsAnError()
     {
         var r = JobLoader.Parse(Minimal + "\nif_install_fails:\n  action: postpone\n");
