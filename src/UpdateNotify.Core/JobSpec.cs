@@ -124,6 +124,18 @@ public sealed record ScreensSpec
     /// <summary>Full path of the app's program, for the "Open" button on the done screen. Empty: no button.</summary>
     public string? OpenApp { get; init; }
 
+    /// <summary>Arguments for <see cref="OpenApp"/>, e.g. --logon.</summary>
+    public string OpenAppArgs { get; init; } = "";
+
+    /// <summary>
+    /// Start <see cref="OpenApp"/> for the signed-in user when the update is done, if it isn't already running in their
+    /// session. For apps whose installer starts their window as SYSTEM, where nobody can see it.
+    /// </summary>
+    public bool StartAppAfterInstall { get; init; }
+
+    /// <summary>How long the before-restart step usually takes, for the "Getting ready to restart" timer.</summary>
+    public int PrepareMinutes { get; init; } = 3;
+
     /// <summary>Optional text overrides. Placeholders: {app}, {short}, {version}, {time}.</summary>
     public string? NoticeTitle { get; init; }
     public string? NoticeText { get; init; }

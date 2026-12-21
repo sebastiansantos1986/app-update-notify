@@ -34,8 +34,18 @@ public sealed class PreviewWindow : ScreenWindow
         Add(panel, "1. First notice (toast)", ShowToast);
         Add(panel, "2. Update needed", ShowNotice);
         Add(panel, "3. Restart countdown", ShowCountdown);
-        Add(panel, "4. Done", () => new ResultWindow(_job, success: true).ShowFocused());
-        Add(panel, "5. Didn't finish", () => new ResultWindow(_job, success: false).ShowFocused());
+        Add(panel, "4. Getting ready to restart (after Restart now)", () =>
+        {
+            var w = new PreparingWindow(_job, DateTimeOffset.Now) { UserCanClose = true };
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            timer.Tick += (_, _) => w.Tick();
+            timer.Start();
+            w.Closed += (_, _) => timer.Stop();
+            w.MouseDoubleClick += (_, _) => w.Close(); // the real one can't be closed; double-click closes the preview
+            w.ShowFocused();
+        });
+        Add(panel, "5. Done", () => new ResultWindow(_job, success: true).ShowFocused());
+        Add(panel, "6. Didn't finish", () => new ResultWindow(_job, success: false).ShowFocused());
         var close = new Button { Content = "Close preview", Style = (Style)FindResource("Button.Primary"), Margin = new Thickness(0, 14, 0, 0) };
         close.Click += (_, _) => Application.Current.Shutdown();
         panel.Children.Add(close);

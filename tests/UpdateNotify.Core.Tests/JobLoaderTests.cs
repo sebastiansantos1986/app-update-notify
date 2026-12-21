@@ -32,6 +32,10 @@ public class JobLoaderTests
         Assert.Equal(new[] { "msiexec.exe" }, job.Install.BlockedWhen!.StopProcesses);
         Assert.Contains("{logs}", job.Install.Args);
         Assert.Equal("#1D252C", job.Screens.Accent);
+        Assert.True(job.Screens.StartAppAfterInstall);
+        Assert.Equal("--logon", job.Screens.OpenAppArgs);
+        Assert.Equal(3, job.Screens.PrepareMinutes);
+        Assert.Contains("SG_GUI_START=0", job.Install.Args);
         Assert.Empty(r.Warnings);
     }
 
@@ -114,6 +118,13 @@ public class JobLoaderTests
         Assert.True(JobLoader.Parse(Minimal).Job!.PromptForRestart);
         Assert.False(JobLoader.Parse("if_restart_needed: ignore\n" + Minimal).Job!.PromptForRestart);
         Assert.Contains(JobLoader.Parse("if_restart_needed: later\n" + Minimal).Errors, e => e.Contains("if_restart_needed"));
+    }
+
+    [Fact]
+    public void StartingTheAppNeedsOpenApp()
+    {
+        var r = JobLoader.Parse(Minimal + "\nscreens:\n  start_app_after_install: true\n");
+        Assert.Contains(r.Errors, e => e.Contains("start_app_after_install"));
     }
 
     [Fact]

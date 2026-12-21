@@ -97,6 +97,9 @@ Their output goes into the UpdateNotify log. A non-zero exit is logged, and the 
 | `accent` | `'#1D252C'` | Colour of the main buttons. |
 | `logo` | (built-in Forcepoint logo) | A `.png` in the package to use instead. |
 | `open_app` | | Full path of the app's .exe. The Done screen then has an **Open** button. |
+| `open_app_args` | | Arguments for `open_app`, e.g. `--logon`. |
+| `start_app_after_install` | `false` | `true`: start `open_app` for the signed-in user when the update is done, if it isn't already running in their session. Use it when an installer running as SYSTEM starts the app where nobody can see it. |
+| `prepare_minutes` | `3` | How long the before-restart step usually takes. After **Restart now**, a small "Getting ready to restart" window counts this down. |
 | `notice_title` | `Hi Alex, your VPN needs an update` | Overrides the Update needed heading. |
 | `notice_text` | the restart-time warning | Overrides the yellow warning. |
 | `done_text` | `... is installed. You can use it as usual.` | Overrides the Done text. |

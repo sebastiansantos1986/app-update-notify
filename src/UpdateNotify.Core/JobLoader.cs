@@ -160,7 +160,7 @@ public static partial class JobLoader
 
         // screens
         var s = r.SubMap(top, "screens", required: false,
-            ["app_title", "help_text", "accent", "logo", "open_app", "notice_title", "notice_text", "done_text", "failed_text"]);
+            ["app_title", "help_text", "accent", "logo", "open_app", "open_app_args", "start_app_after_install", "prepare_minutes", "notice_title", "notice_text", "done_text", "failed_text"]);
         var screens = new ScreensSpec();
         if (s is not null)
         {
@@ -175,6 +175,9 @@ public static partial class JobLoader
             screens = new ScreensSpec
             {
                 OpenApp = string.IsNullOrEmpty(openApp) ? null : openApp,
+                OpenAppArgs = r.Text(s, "open_app_args") ?? "",
+                StartAppAfterInstall = r.Bool(s, "start_app_after_install") ?? false,
+                PrepareMinutes = r.Int(s, "prepare_minutes", 1, 30) ?? 3,
                 AppTitle = r.Text(s, "app_title") ?? screens.AppTitle,
                 HelpText = r.Text(s, "help_text") ?? screens.HelpText,
                 Accent = accent ?? screens.Accent,
@@ -185,6 +188,9 @@ public static partial class JobLoader
                 FailedText = r.Text(s, "failed_text"),
             };
         }
+
+        if (screens.StartAppAfterInstall && screens.OpenApp is null)
+            r.Error(s!, "start_app_after_install", "needs screens.open_app (the program to start)");
 
         if (r.Errors.Count > 0 || install is null) return new JobLoadResult(null, r.Errors, r.Warnings);
         var job = new JobSpec

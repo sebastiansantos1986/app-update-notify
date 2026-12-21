@@ -19,6 +19,10 @@ public static class InstallCommand
     public const int ExitRestartPending = 3010;
     public const int ExitFailed = 1603;
 
+    private const int BusyCode = 1618;
+    private const int BusyRetries = 3;
+    private static readonly TimeSpan BusyWait = TimeSpan.FromMinutes(2);
+
     public static int Run(string jobFile)
     {
         var load = JobLoader.LoadFile(jobFile);
@@ -46,15 +50,15 @@ public static class InstallCommand
         if (Detector.IsUpToDate(job.Detect, out string detail))
         {
             Log.Info($"Already up to date: {detail}");
-            if (state is { RestartOnly: true, Phase: JobPhase.WaitingForRestart or JobPhase.InstallAfterRestart })
+            if (state is { RestartOnly: true, Phase: JobPhase.WaitingForRestart or JobPhase.PreparingRestart or JobPhase.InstallAfterRestart })
             {
                 // Installed earlier and waiting for the restart that finishes it: keep the user's notice and countdown going.
                 Log.Info("The restart that finishes the install is still pending; making sure its tasks are running.");
                 Tasks.Start(paths.AgentTaskName);
-                if (state.Phase == JobPhase.WaitingForRestart) Tasks.Start(paths.NotifyTaskName);
+                if (state.Phase != JobPhase.InstallAfterRestart) Tasks.Start(paths.NotifyTaskName);
                 return ExitSuccess;
             }
-            if (state is { Phase: JobPhase.WaitingForRestart or JobPhase.InstallAfterRestart })
+            if (state is { Phase: JobPhase.WaitingForRestart or JobPhase.PreparingRestart or JobPhase.InstallAfterRestart })
             {
                 Machine.WriteState(paths, state with { Phase = JobPhase.Done, Detail = "already up to date" });
             }
@@ -62,7 +66,7 @@ public static class InstallCommand
         }
         Log.Info($"Not up to date: {detail}");
 
-        if (state is { Phase: JobPhase.WaitingForRestart or JobPhase.InstallAfterRestart })
+        if (state is { Phase: JobPhase.WaitingForRestart or JobPhase.PreparingRestart or JobPhase.InstallAfterRestart })
         {
             Log.Info($"This job is already waiting ({state.Phase}); making sure its tasks are running.");
             if (!Tasks.Exists(paths.AgentTaskName) || !File.Exists(paths.StagedExe))
@@ -71,7 +75,7 @@ public static class InstallCommand
                 Tasks.Register(paths);
             }
             Tasks.Start(paths.AgentTaskName);
-            if (state.Phase == JobPhase.WaitingForRestart) Tasks.Start(paths.NotifyTaskName);
+            if (state.Phase != JobPhase.InstallAfterRestart) Tasks.Start(paths.NotifyTaskName);
             return ExitRestartPending;
         }
 
@@ -90,6 +94,15 @@ public static class InstallCommand
         {
             var r = Runner.RunInstaller(job, paths, packageSrc, "install");
             Log.Info($"Normal install: {r.Summary}");
+            // 1618 = another installation is already running (often another Intune app). Not a failure of this
+            // installer: wait and try again before falling back to the clean-up and restart.
+            for (int retry = 1; r.ExitCode == BusyCode && retry <= BusyRetries; retry++)
+            {
+                Log.Info($"Another installation is in progress (1618); trying again in {BusyWait.TotalMinutes:0} minutes ({retry}/{BusyRetries}).");
+                Thread.Sleep(BusyWait);
+                r = Runner.RunInstaller(job, paths, packageSrc, "install");
+                Log.Info($"Normal install (try {retry + 1}): {r.Summary}");
+            }
             bool success = !r.Blocked && !r.TimedOut && job.Install.SuccessCodes.Contains(r.ExitCode);
             if (success && Detector.IsUpToDate(job.Detect, out detail))
             {

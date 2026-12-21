@@ -22,6 +22,7 @@ public sealed class ScreensController
     private NoticeWindow? _notice;
     private CountdownWindow? _countdown;
     private ResultWindow? _result;
+    private PreparingWindow? _preparing;
     private DateTimeOffset _lastReminder = DateTimeOffset.MinValue;
     private bool _restartRequested;
 
@@ -51,8 +52,9 @@ public sealed class ScreensController
             case JobPhase.WaitingForRestart:
                 ShowWaiting(state);
                 break;
+            case JobPhase.PreparingRestart:
             case JobPhase.InstallAfterRestart:
-                CloseAll(); // the PC is about to restart
+                ShowPreparing(state.PrepareStartedAt?.ToLocalTime() ?? DateTimeOffset.Now); // the PC is about to restart
                 break;
             case JobPhase.Done:
             case JobPhase.Failed:
@@ -63,6 +65,7 @@ public sealed class ScreensController
 
     private void ShowWaiting(JobState state)
     {
+        if (_preparing is not null) { _preparing.Tick(); return; } // "Restart now" was clicked; the agent picks it up within seconds
         var now = DateTimeOffset.Now;
         var restartAt = state.RestartAt.ToLocalTime();
         var left = restartAt - now;
@@ -112,8 +115,45 @@ public sealed class ScreensController
         _notice.ShowFocused();
     }
 
+    /// <summary>Closes the other screens and shows "Getting ready to restart" with a timer (or updates it).</summary>
+    private void ShowPreparing(DateTimeOffset startedAt)
+    {
+        if (_preparing is null)
+        {
+            _toast?.Close();
+            _notice?.Close();
+            _countdown?.ForceClose();
+            _countdown = null;
+            _preparing = new PreparingWindow(_job, startedAt);
+            _preparing.ShowQuietly(stayOnTop: true);
+        }
+        _preparing.Tick();
+    }
+
+    /// <summary>Starts the app for this user if job.yaml asks for it and it isn't running in this session yet.</summary>
+    private void StartAppIfWanted()
+    {
+        if (!_job.Screens.StartAppAfterInstall || _job.Screens.OpenApp is not { } app || !File.Exists(app)) return;
+        int session = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+        var running = System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(app));
+        try { if (running.Any(p => p.SessionId == session)) return; }
+        finally { foreach (var p in running) p.Dispose(); }
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(app, _job.Screens.OpenAppArgs)
+            {
+                UseShellExecute = true,
+                WorkingDirectory = Path.GetDirectoryName(app)!,
+            })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+
     private void ShowResult(bool success)
     {
+        _preparing?.ForceClose();
+        _preparing = null;
+        if (success && _result is null) StartAppIfWanted();
         _toast?.Close();
         _notice?.Close();
         _countdown?.ForceClose();
@@ -133,8 +173,7 @@ public sealed class ScreensController
         if (_restartRequested) return;
         _restartRequested = true;
         WriteRequest(Requests.RestartNow);
-        _notice?.SetRestarting();
-        _countdown?.SetRestarting();
+        ShowPreparing(DateTimeOffset.Now); // straight away: the click worked, here's how long it takes
     }
 
     private void WriteRequest(string name)
@@ -150,6 +189,8 @@ public sealed class ScreensController
         _notice?.Close();
         _countdown?.ForceClose();
         _countdown = null;
+        _preparing?.ForceClose();
+        _preparing = null;
     }
 
     private void Quit()

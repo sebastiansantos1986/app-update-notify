@@ -7,6 +7,13 @@ $ErrorActionPreference = 'Continue'
 $configDir = Join-Path $env:ProgramData 'Forcepoint\VPN Client'
 $backupDir = Join-Path $env:UPDATENOTIFY_JOB_DIR 'ConfigBackup'
 
+# The installer can start the VPN window (sggui.exe) as SYSTEM, in session 0 where nobody can see it, which keeps a
+# hidden copy running. Stop it: UpdateNotify starts the window for the signed-in user (start_app_after_install).
+Get-Process -Name sggui -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq 0 } | ForEach-Object {
+    Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+    Write-Output "Stopped a hidden VPN window started as SYSTEM (PID $($_.Id))"
+}
+
 if (-not (Test-Path $backupDir)) {
     Write-Output "No configuration backup to restore"
     exit 0

@@ -10,6 +10,10 @@ public enum JobPhase
     /// Used both when the install failed (restart, then install) and when it worked but needs a restart to finish.</summary>
     WaitingForRestart,
 
+    /// <summary>The restart was asked for (or its time came); the before-restart step is running. The screens show
+    /// "Getting ready to restart" with a timer. Next: <see cref="InstallAfterRestart"/>.</summary>
+    PreparingRestart,
+
     /// <summary>The before-restart step ran and the restart was requested; the install runs at the next startup.</summary>
     InstallAfterRestart,
 
@@ -45,6 +49,9 @@ public sealed record JobState
     /// themselves also counts.
     /// </summary>
     public bool RestartOnly { get; init; }
+
+    /// <summary>When the before-restart step started (UTC), for the "Getting ready to restart" timer.</summary>
+    public DateTimeOffset? PrepareStartedAt { get; init; }
 
     public string? Detail { get; init; }
     public DateTimeOffset UpdatedAt { get; init; }

@@ -23,7 +23,8 @@ detect:
 install:
   file: Forcepoint-VPN-Client-6.12.1.2012.exe
   sha256: 3acdba52e1ce96d699f892eef00451d8d4ec031e195576697ac86ad5f4147792
-  args: '/quiet /norestart /log "{logs}\install.log"'
+  # SG_GUI_START=0: the installer would otherwise start the VPN window as SYSTEM, where nobody can see it.
+  args: '/quiet /norestart SG_GUI_START=0 /log "{logs}\install.log"'
   success_codes: [0, 3010, 1641]
   timeout_minutes: 15
   # The driver check shows a message box nobody can see (the install runs as SYSTEM), so the installer
@@ -46,3 +47,8 @@ screens:
   help_text: Questions? Contact the IT Service Desk.
   accent: '#1D252C'
   open_app: 'C:\Program Files (x86)\Forcepoint\VPN Client\sggui.exe'
+  # Start the VPN client (tray) for the signed-in user when the update is done, as Windows does at sign-in.
+  open_app_args: '--logon'
+  start_app_after_install: true
+  # Forcepoint's clean-up before the restart takes 2-3 minutes; the "Getting ready to restart" timer uses this.
+  prepare_minutes: 3

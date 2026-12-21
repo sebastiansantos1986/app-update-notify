@@ -60,6 +60,15 @@ public static class ScreenText
         return $"{total / 60}:{total % 60:00}";
     }
 
+    public static string PreparingTitle => "Getting ready to restart";
+
+    public static string PreparingText(JobSpec job) =>
+        $"Finishing the {job.ShortName} update. Your PC restarts by itself when this is done. Please don't turn it off.";
+
+    /// <summary>Text under the timer: how long is left, or that it is nearly done.</summary>
+    public static string PreparingTimerLabel(TimeSpan left) =>
+        left > TimeSpan.Zero ? "until your PC restarts (about)" : "Almost ready. Restarting shortly...";
+
     public static string DoneTitle(JobSpec job) => $"Your {job.ShortName} is up to date";
 
     public static string DoneText(JobSpec job) =>

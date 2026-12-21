@@ -47,6 +47,10 @@ public static class AgentCommand
             }
             switch (state.Phase)
             {
+                case JobPhase.PreparingRestart:
+                    // The PC restarted in the middle of the before-restart step: wait and restart again (the step is rerun).
+                    Machine.WriteState(paths, state with { Phase = JobPhase.WaitingForRestart, PrepareStartedAt = null });
+                    continue;
                 case JobPhase.WaitingForRestart:
                     WaitThenRestart(job, paths, state);
                     continue; // only returns if the state changed without a restart
@@ -112,6 +116,8 @@ public static class AgentCommand
     private static void RestartForInstall(JobSpec job, JobPaths paths, JobState state, string reason)
     {
         Log.Info($"Getting ready to restart: {reason}");
+        state = state with { Phase = JobPhase.PreparingRestart, PrepareStartedAt = DateTimeOffset.UtcNow, Detail = reason };
+        Machine.WriteState(paths, state); // the screens switch to "Getting ready to restart" with a timer
         if (!state.RestartOnly && job.IfInstallFails.BeforeRestart is { } script)
         {
             int code = Runner.RunScript(paths, paths.PackageDir, script, "before restart");
