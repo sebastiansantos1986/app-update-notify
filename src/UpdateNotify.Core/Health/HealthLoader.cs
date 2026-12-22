@@ -243,6 +243,30 @@ public static partial class HealthLoader
         return result;
     }
 
+    /// <summary>
+    /// The SAS token from what was pasted: a bare token ("sv=...&amp;sig=..."), the same with a leading '?', or the full
+    /// link as the Windows Setup Assistant keeps it ("https://account.blob.core.windows.net/container?sv=...").
+    /// </summary>
+    public static string NormalizeSas(string value)
+    {
+        value = value.Trim().Trim('"', '\'');
+        int q = value.IndexOf('?', StringComparison.Ordinal);
+        return q >= 0 ? value[(q + 1)..] : value;
+    }
+
+    /// <summary>Null if the token looks complete; otherwise why not (never quotes the token).</summary>
+    public static string? SasProblem(string token)
+    {
+        var parts = token.Split('&').Select(p => p.Split('=', 2)).Where(p => p.Length == 2).ToDictionary(p => p[0], p => p[1], StringComparer.Ordinal);
+        if (!parts.TryGetValue("sig", out var sig)) return "the key has no signature (sig=)";
+        string raw = Uri.UnescapeDataString(sig);
+        if (raw.Length < 40) return $"the key's signature is only {raw.Length} characters (a full one is about 44): it looks cut off or masked";
+        if (!parts.ContainsKey("sv")) return "the key has no version (sv=)";
+        if (parts.TryGetValue("se", out var se) && DateTimeOffset.TryParse(Uri.UnescapeDataString(se), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var expiry) && expiry < DateTimeOffset.UtcNow)
+            return $"the key expired on {expiry:yyyy-MM-dd}";
+        return null;
+    }
+
     /// <summary>Names used as {secret:name} in a value.</summary>
     public static IEnumerable<string> SecretNames(string value) => SecretRef().Matches(value).Select(m => m.Groups[1].Value);
 

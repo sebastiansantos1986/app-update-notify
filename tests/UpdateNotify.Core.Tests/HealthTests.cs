@@ -86,6 +86,20 @@ public class HealthLoaderTests
     }
 
     [Fact]
+    public void KeyCanBeTheFullSetupAssistantLink()
+    {
+        string sig = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ%3D";
+        string token = $"sv=2024-11-04&ss=b&srt=sco&sp=rl&se=2099-01-01T00:00:00Z&spr=https&sig={sig}";
+        Assert.Equal(token, HealthLoader.NormalizeSas($"https://acct.blob.core.windows.net/packages?{token}"));
+        Assert.Equal(token, HealthLoader.NormalizeSas("?" + token));
+        Assert.Equal(token, HealthLoader.NormalizeSas(token));
+        Assert.Null(HealthLoader.SasProblem(token));
+        Assert.Contains("cut off", HealthLoader.SasProblem(token.Replace(sig, "REDACTED", StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.Contains("expired", HealthLoader.SasProblem(token.Replace("2099", "2001", StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.Contains("sig=", HealthLoader.SasProblem("sv=2024-11-04&sp=r"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CidFileNeedsATxtCompanion()
     {
         var r = HealthLoader.Parse(Minimal + "\n    args: '/install CID={cid_file}'\n");

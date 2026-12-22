@@ -157,7 +157,30 @@ public static class WindowsUpdateProbe
             if (k is not null) return "Windows Update: RebootRequired";
         using (var k = hklm.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending"))
             if (k is not null) return "Component Based Servicing: RebootPending";
+        if (WuApiRebootRequired() == true) return "Windows Update API: RebootRequired";
         return null;
+    }
+
+    /// <summary>Microsoft.Update.SystemInfo.RebootRequired: the Windows Update agent's own answer. Null if it can't be asked.</summary>
+    private static bool? WuApiRebootRequired()
+    {
+        object? info = null;
+        try
+        {
+            var type = Type.GetTypeFromProgID("Microsoft.Update.SystemInfo");
+            if (type is null) return null;
+            info = Activator.CreateInstance(type);
+            if (info is null) return null;
+            return type.InvokeMember("RebootRequired", System.Reflection.BindingFlags.GetProperty, null, info, null) as bool?;
+        }
+        catch (Exception e) when (e is COMException or System.Reflection.TargetInvocationException or MissingMethodException or InvalidCastException)
+        {
+            return null;
+        }
+        finally
+        {
+            if (info is not null && Marshal.IsComObject(info)) Marshal.FinalReleaseComObject(info);
+        }
     }
 
     public static bool IsArm64() => RuntimeInformation.OSArchitecture == Architecture.Arm64;

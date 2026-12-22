@@ -29,6 +29,12 @@ public static class HealthCommands
         var missing = MissingSecrets(spec, secrets is null ? null : HealthLoader.ParseSecrets(System.Text.Encoding.UTF8.GetString(secrets)));
         if (secrets is null && missing.Count > 0) Log.Warn($"No {HealthLoader.SecretsFileName} in the package; keeping the one already on this PC.");
         else if (missing.Count > 0) { Log.Error($"{HealthLoader.SecretsFileName} has no {string.Join(", ", missing)}"); return 1; }
+        else if (secrets is not null)
+        {
+            var parsed = HealthLoader.ParseSecrets(System.Text.Encoding.UTF8.GetString(secrets));
+            string sas = HealthLoader.NormalizeSas(HealthLoader.ExpandSecrets(spec.Blob.Sas, parsed));
+            if (HealthLoader.SasProblem(sas) is { } bad) Log.Warn($"Blob key in {HealthLoader.SecretsFileName}: {bad}. Installing anyway; downloads will fail until it is fixed.");
+        }
 
         // A running check or screen holds the exe open: stop them, then replace the package.
         Tasks.End(paths.AgentTaskName);
@@ -101,7 +107,14 @@ public static class HealthCommands
         if (secrets is not null && missing.Count > 0) problems++;
 
         bool arm64 = WindowsUpdateProbe.IsArm64();
-        BlobClient? blob = secrets is not null && missing.Count == 0 ? new BlobClient(spec.Blob.ContainerUrl, HealthLoader.ExpandSecrets(spec.Blob.Sas, secrets)) : null;
+        string? sasToken = secrets is not null && missing.Count == 0 ? HealthLoader.NormalizeSas(HealthLoader.ExpandSecrets(spec.Blob.Sas, secrets)) : null;
+        if (sasToken is not null && HealthLoader.SasProblem(sasToken) is { } sasBad)
+        {
+            Cli.Line($"  ERROR    blob key in {HealthLoader.SecretsFileName}: {sasBad}");
+            problems++;
+            sasToken = null;
+        }
+        BlobClient? blob = sasToken is null ? null : new BlobClient(spec.Blob.ContainerUrl, sasToken);
         using (blob)
         {
             foreach (var app in spec.Apps)

@@ -33,7 +33,12 @@ public sealed partial class HealthAgent
         _spec = spec;
         _paths = paths;
         _secrets = secrets;
-        try { _sas = HealthLoader.ExpandSecrets(spec.Blob.Sas, secrets); }
+        try
+        {
+            string sas = HealthLoader.NormalizeSas(HealthLoader.ExpandSecrets(spec.Blob.Sas, secrets));
+            if (HealthLoader.SasProblem(sas) is { } bad) Log.Error($"Blob key in {HealthLoader.SecretsFileName}: {bad}. Nothing can be downloaded.");
+            else _sas = sas;
+        }
         catch (KeyNotFoundException e) { Log.Error($"Blob key: {e.Message}. Nothing can be downloaded."); }
     }
 
