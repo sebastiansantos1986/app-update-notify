@@ -417,8 +417,9 @@ public sealed partial class HealthAgent
             blob.UploadNewAsync(name, bytes, "text/plain; charset=utf-8", CancellationToken.None).GetAwaiter().GetResult();
             Log.Info($"Uploaded the log to {name}");
         }
-        catch (Exception e) when (e is BlobException or HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is not OutOfMemoryException)
         {
+            // Never let the log upload stop the check: the restart deadline depends on this process staying up.
             Log.Warn($"Could not upload the log: {Redact(e.Message)}");
         }
     }

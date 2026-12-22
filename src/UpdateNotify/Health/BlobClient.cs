@@ -72,7 +72,7 @@ public sealed class BlobClient : IDisposable
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromMinutes(2));
         using var req = new HttpRequestMessage(HttpMethod.Put, BlobUrl(blobName)) { Content = new ByteArrayContent(content) };
-        req.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        req.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
         req.Headers.Add("x-ms-blob-type", "BlockBlob");
         req.Headers.IfNoneMatch.Add(EntityTagHeaderValue.Any);
         using var resp = await _http.SendAsync(req, cts.Token).ConfigureAwait(false);
