@@ -36,7 +36,7 @@ public sealed class HealthPreview : ScreenWindow
         Add(panel, $"3. {HealthText.Duration(spec.FinalWarningMinutes)} warning", () => ShowFinal(TimeSpan.FromMinutes(spec.FinalWarningMinutes)));
         Add(panel, "4. Final notice (after closing the warning)", () => ShowFinalToast(TimeSpan.FromMinutes(spec.FinalWarningMinutes - 1)));
         Add(panel, "5. Compliant after the restart", () =>
-            new CompliantWindow(_items.Select(i => i with { Status = ItemStatus.Ok }).ToList(), Icon).ShowFocused());
+            new CompliantWindow(_items.Select(i => i with { Status = ItemStatus.Ok }).ToList(), ItemIcon).ShowFocused());
         var close = new Button { Content = "Close preview", Style = (Style)FindResource("Button.Primary"), Margin = new Thickness(0, 14, 0, 0) };
         close.Click += (_, _) => Application.Current.Shutdown();
         panel.Children.Add(close);
@@ -44,7 +44,7 @@ public sealed class HealthPreview : ScreenWindow
         Closed += (_, _) => Application.Current.Shutdown();
     }
 
-    private System.Windows.Media.ImageSource? Icon(HealthItem item) => Branding.LoadPng(_dir, item.Icon);
+    private System.Windows.Media.ImageSource? ItemIcon(HealthItem item) => Branding.LoadPng(_dir, item.Icon);
 
     private static List<HealthItem> SampleItems(HealthSpec spec)
     {
@@ -77,7 +77,7 @@ public sealed class HealthPreview : ScreenWindow
 
     private void ShowMain()
     {
-        var w = new ComplianceWindow(_spec, _items, Icon, SampleDeadline, UiHost.FirstName());
+        var w = new ComplianceWindow(_spec, _items, ItemIcon, SampleDeadline, UiHost.FirstName());
         w.RestartNowClicked += () => { Pretend(); w.SetRestarting(); };
         w.RemindClicked += w.CloseByCode;
         w.ShowFocused();

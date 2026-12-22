@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Diagnostics;
 using UpdateNotify.Core.Health;
 using UpdateNotify.Engine;
