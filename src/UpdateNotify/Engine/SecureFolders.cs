@@ -18,6 +18,9 @@ public static class SecureFolders
     /// <summary>requests\: as above, plus Users may create and delete files (they only ask the agent for something).</summary>
     private const string UsersMayWrite = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;BU)";
 
+    /// <summary>secrets\ and downloads\: SYSTEM and Administrators only (keys, the CrowdStrike CID, installers).</summary>
+    private const string AdminsOnly = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+
     private static readonly SecurityIdentifier System = new(WellKnownSidType.LocalSystemSid, null);
     private static readonly SecurityIdentifier Admins = new(WellKnownSidType.BuiltinAdministratorsSid, null);
 
@@ -28,6 +31,31 @@ public static class SecureFolders
         EnsureFolder(paths.LogsDir, ReadOnlyForUsers);
         EnsureFolder(paths.PackageDir, ReadOnlyForUsers);
         EnsureFolder(paths.RequestsDir, UsersMayWrite, usersMayWrite: true);
+    }
+
+    public static void PrepareHealth(JobPaths paths)
+    {
+        Prepare(paths);
+        foreach (var dir in new[] { paths.SecretsDir, paths.DownloadsDir })
+        {
+            EnsureFolder(dir, AdminsOnly);
+            if (!UsersCanRead(dir)) continue;
+            string aside = $"{dir}.untrusted-{DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture)}";
+            Directory.Move(dir, aside);
+            Log.Warn($"{dir} could be read by users; moved it to {aside} and made a new one.");
+            EnsureFolder(dir, AdminsOnly);
+            if (UsersCanRead(dir)) throw new IOException($"{dir} can be read by users; not using it.");
+        }
+    }
+
+    /// <summary>True if anyone but SYSTEM and Administrators has an allow entry (an older folder made by hand, say).</summary>
+    private static bool UsersCanRead(string path)
+    {
+        var sec = new DirectoryInfo(path).GetAccessControl(AccessControlSections.Access);
+        foreach (FileSystemAccessRule r in sec.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            if (r.AccessControlType == AccessControlType.Allow && (SecurityIdentifier)r.IdentityReference is var sid && sid != System && sid != Admins)
+                return true;
+        return false;
     }
 
     private static void EnsureFolder(string path, string sddl, bool usersMayWrite = false)

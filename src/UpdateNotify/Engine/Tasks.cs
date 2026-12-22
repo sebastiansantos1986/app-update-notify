@@ -18,9 +18,24 @@ public static class Tasks
     {
         string exe = paths.StagedExe;
         Create(paths.AgentTaskName, AgentXml(exe, paths.JobId));
-        Create(paths.NotifyTaskName, ScreensXml(exe, paths.JobId));
+        Create(paths.NotifyTaskName, ScreensXml(exe, paths.JobId, $"notify --id {paths.JobId}"));
         Log.Info($"Registered scheduled tasks '{paths.AgentTaskName}' and '{paths.NotifyTaskName}'");
     }
+
+    /// <summary>
+    /// Health check: "&lt;id&gt; agent" runs as SYSTEM at startup (after 2 minutes) and every <paramref name="everyHours"/> hours;
+    /// "&lt;id&gt; screens" runs for whoever signs in.
+    /// </summary>
+    public static void RegisterHealth(JobPaths paths, int everyHours)
+    {
+        string exe = paths.StagedExe;
+        Create(paths.AgentTaskName, HealthAgentXml(exe, paths.JobId, everyHours));
+        Create(paths.NotifyTaskName, ScreensXml(exe, paths.JobId, $"health-screens --id {paths.JobId}"));
+        Log.Info($"Registered scheduled tasks '{paths.AgentTaskName}' (every {everyHours} h) and '{paths.NotifyTaskName}'");
+    }
+
+    /// <summary>Stops a running task (used before replacing the exe it runs).</summary>
+    public static void End(string taskName) => SchTasks($"/End /TN \"{taskName}\"", out _);
 
     public static void Start(string taskName)
     {
@@ -123,7 +138,37 @@ public static class Tasks
         </Task>
         """;
 
-    private static string ScreensXml(string exe, string id) => $"""
+    private static string HealthAgentXml(string exe, string id, int everyHours) => $"""
+        <?xml version="1.0" encoding="UTF-16"?>
+        <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+          <RegistrationInfo><Description>UpdateNotify health check: installs missing security agents and restarts the PC after the grace period ('{Esc(id)}').</Description></RegistrationInfo>
+          <Triggers>
+            <BootTrigger><Enabled>true</Enabled><Delay>PT2M</Delay></BootTrigger>
+            <TimeTrigger>
+              <Enabled>true</Enabled>
+              <StartBoundary>{DateTime.Now.AddMinutes(5).ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)}</StartBoundary>
+              <Repetition><Interval>PT{everyHours}H</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition>
+            </TimeTrigger>
+          </Triggers>
+          <Principals><Principal id="System"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+          <Settings>
+            <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+            <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+            <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+            <AllowHardTerminate>true</AllowHardTerminate>
+            <StartWhenAvailable>true</StartWhenAvailable>
+            <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+            <AllowStartOnDemand>true</AllowStartOnDemand>
+            <Enabled>true</Enabled>
+            <Hidden>false</Hidden>
+            <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+            <Priority>7</Priority>
+          </Settings>
+          <Actions Context="System"><Exec><Command>{Esc(exe)}</Command><Arguments>health-agent --id {Esc(id)}</Arguments></Exec></Actions>
+        </Task>
+        """;
+
+    private static string ScreensXml(string exe, string id, string args) => $"""
         <?xml version="1.0" encoding="UTF-16"?>
         <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
           <RegistrationInfo><Description>UpdateNotify: shows the '{Esc(id)}' update screens to the signed-in user.</Description></RegistrationInfo>
@@ -141,7 +186,7 @@ public static class Tasks
             <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
             <Priority>5</Priority>
           </Settings>
-          <Actions Context="Users"><Exec><Command>{Esc(exe)}</Command><Arguments>notify --id {Esc(id)}</Arguments></Exec></Actions>
+          <Actions Context="Users"><Exec><Command>{Esc(exe)}</Command><Arguments>{Esc(args)}</Arguments></Exec></Actions>
         </Task>
         """;
 }

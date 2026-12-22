@@ -1,0 +1,71 @@
+# IT Device Health: every PC must have these agents. Missing, broken or out-of-date ones are installed from blob
+# storage; when that (or Windows Update) needs a restart, users get the grace period, then a warning that can't be
+# postponed, then the restart. See docs/HEALTH.md.
+#
+# Keys and tokens never go in this file (it is in the repo and in the package). Put them in secrets.yaml next to it:
+#   blob_sas: 'sv=...&sig=...'
+# and write {secret:blob_sas} here. The PC keeps secrets.yaml where only SYSTEM and Administrators can read it.
+
+id: health
+check_every_hours: 4
+grace_days: 2
+final_warning_minutes: 60
+remind_every_hours: 4
+# Closing the corner notice during the final hour restarts the PC at once (the notice says so).
+close_final_toast_restarts: true
+
+screens:
+  app_title: IT Device Health
+  help_text: Questions? Contact the IT Service Desk.
+  accent: '#1D252C'
+
+blob:
+  container_url: https://contosopackages.blob.core.windows.net/packages
+  sas: '{secret:blob_sas}'
+  # Each check uploads its log to Logs/<computer name>/<time>-health.log. Remove to turn off.
+  logs_folder: Logs
+
+windows_updates:
+  name: Windows updates
+  icon: windows.png
+
+# Same fields as the Windows Setup Assistant's apps.yaml. version_discovery: the highest "1.2.3" subfolder with a
+# release-ready marker wins; without one, the files directly in blob_folder are used.
+apps:
+  crowdstrike:
+    name: CrowdStrike Falcon
+    icon: crowdstrike.png
+    detect_name: CrowdStrike Windows Sensor
+    detect_services: [CSFalconService]
+    blob_folder: X64 Intel/FalconSensor_Windows
+    blob_folder_arm64: ARM64/FalconSensor_Windows
+    main_file: FalconSensor_Windows.exe
+    main_pattern: '*.exe'
+    companion_patterns: ['*.txt']
+    args: '/install /quiet /norestart CID={cid_file} ProvNoWait=1'
+    signer: CrowdStrike
+
+  forcepoint-dse:
+    name: Forcepoint DLP Endpoint (DSE)
+    icon: forcepoint.png
+    detect_name: Forcepoint Agent
+    # The uninstaller can leave a stale entry behind; a real DSE service must exist too.
+    detect_services: [WSDLP, FPSERV, WSTS, WSPXY]
+    blob_folder: X64 Intel/Forcepoint_Agent_Windows_30.8.625
+    main_file: Installer.exe
+    companion_patterns: ['*.cer', '*.xml', '*.json']
+    args: '/quiet /norestart'
+    signer: Forcepoint
+
+  beyondtrust:
+    name: BeyondTrust EPM
+    icon: beyondtrust.png
+    detect_name: BeyondTrust Privilege Management Package Manager
+    blob_folder: X64 Intel/BeyondTrustPMC
+    blob_folder_arm64: ARM64/BeyondTrustPMC
+    main_file: Install.ps1
+    companion_patterns: ['*.msi']
+    signer: BeyondTrust
+    # Install.ps1 is IT's own script, so it can't be checked by a vendor signature: it runs only with one of these
+    # SHA-256 values. Get it with "UpdateNotify.exe hash Install.ps1" (or from the PC's log) and add it here.
+    script_sha256: []

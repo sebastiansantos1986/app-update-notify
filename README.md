@@ -56,6 +56,13 @@ Run `UpdateNotify.exe preview job.yaml` to see every screen on your own PC; it i
 5. In Intune, add the Win32 app with those settings ([docs/INTUNE.md](docs/INTUNE.md)) and assign it to a
    pilot group first.
 
+## IT Device Health (required agents)
+
+The same exe can keep CrowdStrike Falcon, Forcepoint DSE, BeyondTrust EPM and other required agents on every PC:
+a SYSTEM check at startup and every 4 hours installs what is missing or out of date from blob storage (signed
+installers only), and when a restart is needed users get 2 days, then a 1-hour warning, then the restart.
+See [docs/HEALTH.md](docs/HEALTH.md) and [examples/health-check/health.yaml](examples/health-check/health.yaml).
+
 ## Admin commands
 
 Run these in PowerShell and add `| Out-Host` so PowerShell waits for the output:

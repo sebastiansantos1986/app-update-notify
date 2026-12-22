@@ -17,13 +17,16 @@ public static class Machine
     /// <summary>When Windows last started (UTC), from the uptime counter.</summary>
     public static DateTimeOffset BootTime() => DateTimeOffset.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64);
 
-    /// <summary>Restarts now (planned, for an application update). The user already had the notice and countdown.</summary>
-    public static void Restart(string reason)
+    /// <summary>
+    /// Restarts now (planned, for an application update). The user already had the notice and countdown.
+    /// <paramref name="force"/> false: apps may still ask to save (used when the user clicked Restart themselves).
+    /// </summary>
+    public static void Restart(string reason, bool force = true)
     {
         Log.Info($"Restarting the PC: {reason}");
         string message = reason.Length > 120 ? reason[..120] : reason;
         var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "shutdown.exe"),
-            $"/r /f /t 0 /d p:4:2 /c \"{message.Replace("\"", "'", StringComparison.Ordinal)}\"")
+            $"/r {(force ? "/f " : "")}/t 0 /d p:4:2 /c \"{message.Replace("\"", "'", StringComparison.Ordinal)}\"")
         {
             UseShellExecute = false,
             CreateNoWindow = true,

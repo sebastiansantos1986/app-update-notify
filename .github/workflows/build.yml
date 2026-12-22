@@ -67,6 +67,20 @@ jobs:
           Remove-Item examples/forcepoint-vpn/Detect-forcepoint-vpn-6.12.1.ps1
           & $exe help | Out-Host
 
+      - name: Smoke test the health check commands
+        run: |
+          $exe = (Resolve-Path out/publish/UpdateNotify.exe).Path
+          $out = & $exe health-validate examples/health-check/health.yaml | Out-String
+          Write-Host $out
+          # The vendor icons are not in the repo, so validate must report exactly that (and nothing about the yaml itself).
+          if ($out -notmatch 'crowdstrike.png is not next to health.yaml') { throw 'health-validate did not run as expected' }
+          if ($out -match 'ERROR\s+line') { throw 'the example health.yaml has errors' }
+          & $exe health-detect-script examples/health-check/health.yaml | Out-Host
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File examples/health-check/Detect-health.ps1
+          if ($LASTEXITCODE -ne 1) { throw 'health detection should say "not installed" on the build machine' }
+          Remove-Item examples/health-check/Detect-health.ps1
+          & $exe health-status | Out-Host
+
       - name: Gather the release folder
         run: |
           $r = 'out/UpdateNotify'

@@ -19,6 +19,7 @@
     <Using Include="Xunit" />
     <!-- The example job is tested, so the shipped example always validates. -->
     <None Include="..\..\examples\forcepoint-vpn\job.yaml" Link="forcepoint-vpn.job.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\examples\health-check\health.yaml" Link="health-check.health.yaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

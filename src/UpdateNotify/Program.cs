@@ -1,7 +1,10 @@
 using System.Text.RegularExpressions;
 using UpdateNotify.Core;
+using UpdateNotify.Core.Health;
 using UpdateNotify.Engine;
+using UpdateNotify.Health;
 using UpdateNotify.Ui;
+using UpdateNotify.Ui.Health;
 
 namespace UpdateNotify;
 
@@ -26,7 +29,7 @@ public static partial class Program
     public static int Main(string[] args)
     {
         string command = args.Length > 0 ? args[0].ToLowerInvariant() : "help";
-        if (command is not ("notify" or "preview")) Cli.Enable();
+        if (command is not ("notify" or "preview" or "health-screens" or "health-preview")) Cli.Enable();
         try
         {
             return command switch
@@ -40,6 +43,13 @@ public static partial class Program
                 "hash" => Hash(args),
                 "status" => Status(Option(args, "--id")),
                 "reset" => Reset(Id(args)),
+                "health-install" => HealthCommands.Install(),
+                "health-agent" => HealthAgent.Run(Id(args)),
+                "health-screens" => HealthScreens.Run(Id(args)),
+                "health-preview" => HealthPreview.Run(HealthFile(args)),
+                "health-validate" => HealthCommands.Validate(HealthFile(args)),
+                "health-detect-script" => HealthCommands.DetectScript(HealthFile(args)),
+                "health-status" => HealthCommands.Status(Option(args, "--id") ?? "health"),
                 "version" or "--version" => Print($"UpdateNotify {typeof(Program).Assembly.GetName().Version}"),
                 _ => Help(),
             };
@@ -83,6 +93,19 @@ public static partial class Program
             path = File.Exists(here) ? here : cwd;
         }
         if (Directory.Exists(path)) path = Path.Combine(path, JobLoader.FileName);
+        return Path.GetFullPath(path);
+    }
+
+    /// <summary>health.yaml: a path as the 2nd argument, or health.yaml next to the exe or in the current folder.</summary>
+    private static string HealthFile(string[] args)
+    {
+        string? path = args.Length > 1 && !args[1].StartsWith("--", StringComparison.Ordinal) ? args[1] : null;
+        if (path is null)
+        {
+            string here = Path.Combine(AppContext.BaseDirectory, HealthLoader.FileName);
+            path = File.Exists(here) ? here : Path.Combine(Environment.CurrentDirectory, HealthLoader.FileName);
+        }
+        if (Directory.Exists(path)) path = Path.Combine(path, HealthLoader.FileName);
         return Path.GetFullPath(path);
     }
 
@@ -194,7 +217,13 @@ public static partial class Program
         Log.Info($"reset: forgetting job '{id}' on this PC");
         Tasks.Remove(paths);
         Runner.TryDelete(paths.StateFile);
+        Runner.TryDelete(paths.HealthStateFile);
         Machine.ClearRequests(paths);
+        foreach (var dir in new[] { paths.SecretsDir, paths.DownloadsDir })
+        {
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }
+            catch (IOException e) { Log.Warn($"Could not remove {dir}: {e.Message}"); }
+        }
         if (Directory.Exists(paths.PackageDir))
         {
             try { Directory.Delete(paths.PackageDir, recursive: true); }
@@ -216,6 +245,13 @@ public static partial class Program
               UpdateNotify.exe hash <file>                SHA-256 of a file (for install.sha256)
               UpdateNotify.exe status [--id <id>]         where each job is on this PC
               UpdateNotify.exe reset --id <id>            forget a job on this PC (as administrator)
+
+            Health check (health.yaml):
+              UpdateNotify.exe health-validate [health.yaml]       check it; with secrets.yaml next to it, also what each app installs
+              UpdateNotify.exe health-preview [health.yaml]        show the compliance screens; nothing is installed or restarted
+              UpdateNotify.exe health-detect-script [health.yaml]  write the Intune detection script
+              UpdateNotify.exe health-status                       what the last check found on this PC
+              Intune: install "UpdateNotify.exe health-install", uninstall "UpdateNotify.exe reset --id health"
 
             Intune install command:   UpdateNotify.exe install
             Docs: README.md and docs\JOB-YAML.md

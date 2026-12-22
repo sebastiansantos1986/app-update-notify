@@ -25,6 +25,12 @@ public sealed class JobPaths(string jobId)
 
     public string Request(string name) => Path.Combine(RequestsDir, name);
 
+    /// <summary>Health check: its state, its log, and two folders only SYSTEM and Administrators can read.</summary>
+    public string HealthStateFile => Path.Combine(JobDir, "health-state.json");
+    public string HealthLogFile => Path.Combine(LogsDir, "health.log");
+    public string SecretsDir => Path.Combine(JobDir, "secrets");
+    public string DownloadsDir => Path.Combine(JobDir, "downloads");
+
     /// <summary>Scheduled task names (shown in Task Scheduler under \UpdateNotify\).</summary>
     public string AgentTaskName => $@"\UpdateNotify\{JobId} agent";
     public string NotifyTaskName => $@"\UpdateNotify\{JobId} screens";

@@ -211,7 +211,7 @@ public static partial class JobLoader
     private static JobLoadResult Fail(string message) => new(null, [message], []);
 
     /// <summary>Reads typed values from the YAML tree and collects friendly errors ("line 12: install.sha256 ...").</summary>
-    private sealed class Reader
+    internal sealed class Reader
     {
         public List<string> Errors { get; } = [];
         public List<string> Warnings { get; } = [];
@@ -240,6 +240,24 @@ public static partial class JobLoader
                 return null;
             }
             return Map(m, Name(parent, key), known);
+        }
+
+        /// <summary>A group whose setting names are free (e.g. one entry per app); its entries are not checked.</summary>
+        public YamlMap? Group(YamlMap parent, string key, bool required)
+        {
+            var node = parent[key];
+            if (node is null || node is YamlScalar { IsNull: true })
+            {
+                if (required) Errors.Add($"'{Name(parent, key)}' is missing");
+                return null;
+            }
+            if (node is not YamlMap m)
+            {
+                Error(parent, key, "must be a group of settings (indented lines under it)");
+                return null;
+            }
+            _paths[m] = Name(parent, key);
+            return m;
         }
 
         public string? Text(YamlMap map, string key, bool required = false)
