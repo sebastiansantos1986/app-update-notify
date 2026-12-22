@@ -30,7 +30,7 @@ public class HealthLoaderTests
         Assert.Equal("Logs", s.Blob.LogsFolder);
         Assert.Equal(new[] { "crowdstrike", "forcepoint-dse", "beyondtrust" }, s.Apps.Select(a => a.Key));
         var dse = s.Apps[1];
-        Assert.Equal(new[] { "WSDLP", "FPSERV", "WSTS", "WSPXY" }, dse.DetectServices);
+        Assert.Equal(new[] { "FPUAMDC", "WSDLP", "FPSERV", "WSTS", "WSPXY" }, dse.DetectServices);
         Assert.True(dse.VersionDiscovery);
         Assert.True(dse.Supports(arm64: false));
         Assert.False(dse.Supports(arm64: true));
