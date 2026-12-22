@@ -106,6 +106,7 @@ public static class HealthCommands
         {
             foreach (var app in spec.Apps)
             {
+                if (!app.Supports(arm64)) { Cli.Line(""); Cli.Line($"{app.Name} ({app.Key}): not for this PC's architecture"); continue; }
                 var probe = AppProbe.Probe(app);
                 Cli.Line("");
                 Cli.Line($"{app.Name} ({app.Key}), signed by {app.Signer}");
@@ -119,6 +120,20 @@ public static class HealthCommands
                     if (pick is null) { Cli.Line($"  ERROR    {why}"); problems++; continue; }
                     Cli.Line($"  Would install {pick.MainBlob}{(pick.Version is { } v ? $" (version {v})" : "")}");
                     foreach (var c in pick.Companions) Cli.Line($"           with {c}");
+                    if (pick.MainFileName.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Scripts run only with a known hash: show it, so it can be added to script_sha256.
+                        string tmp = Path.Combine(Path.GetTempPath(), $"updatenotify-{Guid.NewGuid():N}.ps1");
+                        try
+                        {
+                            blob.DownloadAsync(pick.MainBlob, tmp, TimeSpan.FromMinutes(2), CancellationToken.None).GetAwaiter().GetResult();
+                            string sha = Runner.Sha256Of(tmp);
+                            bool known = app.ScriptSha256.Contains(sha, StringComparer.OrdinalIgnoreCase);
+                            Cli.Line($"  {(known ? "OK      " : "ACTION  ")} {pick.MainFileName} SHA-256 {sha}{(known ? " is in script_sha256" : ": add it to script_sha256 or it will not run")}");
+                            if (!known) problems++;
+                        }
+                        finally { Runner.TryDelete(tmp); }
+                    }
                 }
                 catch (Exception e) when (e is BlobException or HttpRequestException or TaskCanceledException or System.Xml.XmlException)
                 {

@@ -50,6 +50,16 @@ public static class HealthPolicy
         };
     }
 
+    /// <summary>
+    /// Items installed earlier in this restart cycle that still wait for the restart. The check leaves them alone until
+    /// then: their service often can't run before the restart, and installing again would not help.
+    /// </summary>
+    public static IReadOnlyDictionary<string, HealthItem> WaitingForRestart(HealthState? prev, DateTimeOffset bootTime)
+    {
+        if (prev?.RestartNeededSince is not { } since || since < bootTime || prev.Deadline is null) return new Dictionary<string, HealthItem>();
+        return prev.Items.Where(i => i.Status == ItemStatus.FixedNeedsRestart).ToDictionary(i => i.Key);
+    }
+
     /// <summary>The grace period, never shorter than the final warning (so there is always a warning before a restart).</summary>
     public static TimeSpan Grace(HealthSpec spec)
     {

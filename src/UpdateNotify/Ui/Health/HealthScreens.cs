@@ -56,6 +56,14 @@ public sealed class HealthScreens
         var now = DateTimeOffset.Now;
         var phase = HealthPolicy.PhaseAt(state, now, _spec);
 
+        // A restart state written before the last restart is stale: the check at startup (2 minutes after boot)
+        // decides again. Until then show nothing, rather than a warning for a restart that already happened.
+        if (phase is HealthPhase.RestartPending or HealthPhase.FinalWarning or HealthPhase.Restarting && state.UpdatedAt < Machine.BootTime())
+        {
+            CloseAll();
+            return;
+        }
+
         switch (phase)
         {
             case HealthPhase.RestartPending:

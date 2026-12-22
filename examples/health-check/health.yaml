@@ -52,6 +52,7 @@ apps:
     # The uninstaller can leave a stale entry behind; a real DSE service must exist too.
     detect_services: [WSDLP, FPSERV, WSTS, WSPXY]
     blob_folder: X64 Intel/Forcepoint_Agent_Windows_30.8.625
+    supported_architectures: [x64]
     main_file: Installer.exe
     companion_patterns: ['*.cer', '*.xml', '*.json']
     args: '/quiet /norestart'

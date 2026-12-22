@@ -123,8 +123,16 @@ public sealed partial class HealthAgent
         var items = new List<HealthItem>();
         bool arm64 = WindowsUpdateProbe.IsArm64();
         using var blob = _sas is null ? null : new BlobClient(_spec.Blob.ContainerUrl, _sas);
+        var waiting = HealthPolicy.WaitingForRestart(prev, Machine.BootTime());
         foreach (var app in _spec.Apps)
         {
+            if (!app.Supports(arm64)) { Log.Info($"[{app.Key}] not for this PC's architecture; skipped"); continue; }
+            if (waiting.TryGetValue(app.Key, out var pending))
+            {
+                Log.Info($"[{app.Key}] installed {pending.FixedAt?.ToLocalTime():yyyy-MM-dd HH:mm}; waiting for the restart");
+                items.Add(pending);
+                continue;
+            }
             try { items.Add(CheckApp(app, blob, arm64)); }
             catch (Exception e) when (e is not OutOfMemoryException)
             {

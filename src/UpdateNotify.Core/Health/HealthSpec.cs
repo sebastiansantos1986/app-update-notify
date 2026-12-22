@@ -90,6 +90,11 @@ public sealed record AppCheck
     public IReadOnlyList<string> ScriptSha256 { get; init; } = [];
 
     public IReadOnlyList<int> SuccessCodes { get; init; } = [0, 3010, 1641];
+
+    /// <summary>x64 and/or arm64 (default both). On other PCs the app is not checked or shown.</summary>
+    public IReadOnlyList<string> SupportedArchitectures { get; init; } = ["x64", "arm64"];
+
+    public bool Supports(bool arm64) => SupportedArchitectures.Contains(arm64 ? "arm64" : "x64", StringComparer.OrdinalIgnoreCase);
     public int TimeoutMinutes { get; init; } = 30;
 }
 

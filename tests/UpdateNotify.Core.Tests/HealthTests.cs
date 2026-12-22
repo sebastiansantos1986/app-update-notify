@@ -32,6 +32,9 @@ public class HealthLoaderTests
         var dse = s.Apps[1];
         Assert.Equal(new[] { "WSDLP", "FPSERV", "WSTS", "WSPXY" }, dse.DetectServices);
         Assert.True(dse.VersionDiscovery);
+        Assert.True(dse.Supports(arm64: false));
+        Assert.False(dse.Supports(arm64: true));
+        Assert.True(s.Apps[0].Supports(arm64: true));
         Assert.Contains("{cid_file}", s.Apps[0].Args);
         Assert.NotNull(s.WindowsUpdates);
         // Install.ps1 has no hash yet: a warning, not an error.
@@ -240,6 +243,17 @@ public class HealthPolicyTests
         Assert.Equal(first.Deadline, second.Deadline);
         Assert.Equal(ItemStatus.FixedNeedsRestart, second.Items[0].Status);
         Assert.Equal(HealthPhase.RestartPending, second.Phase);
+    }
+
+    [Fact]
+    public void InstalledItemsWaitForTheRestartInsteadOfReinstalling()
+    {
+        var first = HealthPolicy.Next(null, [I("a", ItemStatus.FixedNeedsRestart), I("b", ItemStatus.Ok)], Now, Boot, Spec);
+        var waiting = HealthPolicy.WaitingForRestart(first, Boot);
+        Assert.Equal(new[] { "a" }, waiting.Keys);
+        // After a restart nothing waits any more.
+        Assert.Empty(HealthPolicy.WaitingForRestart(first, Now.AddHours(1)));
+        Assert.Empty(HealthPolicy.WaitingForRestart(null, Boot));
     }
 
     [Fact]

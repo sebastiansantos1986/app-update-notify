@@ -138,7 +138,7 @@ public static partial class HealthLoader
     {
         var m = r.SubMap(apps, key, required: true, ["name", "icon", "detect_name", "detect_services", "min_version",
             "blob_folder", "blob_folder_arm64", "version_discovery", "main_file", "main_pattern", "main_file_arm64",
-            "companion_patterns", "args", "signer", "script_sha256", "success_codes", "timeout_minutes"]);
+            "companion_patterns", "args", "signer", "script_sha256", "success_codes", "timeout_minutes", "supported_architectures"]);
         if (m is null) return null;
         int errors = r.Errors.Count;
 
@@ -175,6 +175,11 @@ public static partial class HealthLoader
             if (svc.Length > 80 || svc.Any(ch => !(char.IsLetterOrDigit(ch) || ch is '_' or '-' or '.' or ' ')))
                 r.Error(m, "detect_services", $"'{svc}' is not a service name");
 
+        var arch = r.TextList(m, "supported_architectures") ?? ["x64", "arm64"];
+        foreach (var x in arch)
+            if (!x.Equals("x64", StringComparison.OrdinalIgnoreCase) && !x.Equals("arm64", StringComparison.OrdinalIgnoreCase))
+                r.Error(m, "supported_architectures", $"'{x}' must be x64 or arm64");
+
         var app = new AppCheck
         {
             Key = key,
@@ -195,6 +200,7 @@ public static partial class HealthLoader
             ScriptSha256 = hashes.Select(h => h.ToUpperInvariant()).ToList(),
             SuccessCodes = r.IntList(m, "success_codes") ?? [0, 3010, 1641],
             TimeoutMinutes = r.Int(m, "timeout_minutes", 1, 240) ?? 30,
+            SupportedArchitectures = arch,
         };
         return r.Errors.Count == errors ? app : null;
     }
