@@ -1,6 +1,6 @@
-# IT Device Health (health check)
+# Forcepoint Notify Health (device health check)
 
-UpdateNotify can also keep the required security agents on every PC. One Intune app installs a small scheduled
+ForcepointNotify can also keep the required security agents on every PC. One Intune app installs a small scheduled
 check that runs as SYSTEM **at startup and every 4 hours**:
 
 1. For each app in `health.yaml` (CrowdStrike Falcon, Forcepoint DSE, BeyondTrust EPM, ...) it checks the
@@ -25,36 +25,36 @@ screens come first.
 
 | File | Where | What |
 |---|---|---|
-| `UpdateNotify.exe` | package | the program |
+| `ForcepointNotify.exe` | package | the program |
 | `health.yaml` | package (and this repo) | apps, blob folders, grace period. **No keys or tokens**: they are refused. |
 | `secrets.yaml` | package only, never the repo | `blob_sas: '...'` and any `{secret:name}` used in `args` |
 | `*.png` | package | icons named in `health.yaml` |
 
-On the PC: `C:\ProgramData\UpdateNotify\health\` with `package\`, `logs\health.log`, `health-state.json`, and
+On the PC: `C:\ProgramData\ForcepointNotify\health\` with `package\`, `logs\health.log`, `health-state.json`, and
 `secrets\` and `downloads\`, which only SYSTEM and Administrators can read.
 
 ## Commands
 
 ```powershell
-.\UpdateNotify.exe health-validate | Out-Host        # checks health.yaml; with secrets.yaml here, lists what each app would install
-.\UpdateNotify.exe health-preview                     # every screen with sample results; nothing is installed or restarted
-.\UpdateNotify.exe health-detect-script | Out-Host    # writes Detect-health.ps1 for Intune
-.\UpdateNotify.exe health-status | Out-Host           # on a PC: what the last check found
+.\ForcepointNotify.exe health-validate | Out-Host        # checks health.yaml; with secrets.yaml here, lists what each app would install
+.\ForcepointNotify.exe health-preview                     # every screen with sample results; nothing is installed or restarted
+.\ForcepointNotify.exe health-detect-script | Out-Host    # writes Detect-health.ps1 for Intune
+.\ForcepointNotify.exe health-status | Out-Host           # on a PC: what the last check found
 ```
 
 ## Intune Win32 app
 
 | Setting | Value |
 |---|---|
-| Install command | `UpdateNotify.exe health-install` |
-| Uninstall command | `UpdateNotify.exe reset --id health` |
+| Install command | `ForcepointNotify.exe health-install` |
+| Uninstall command | `ForcepointNotify.exe reset --id health` |
 | Install behavior | System |
 | Device restart behavior | No specific action |
 | Detection | custom script `Detect-health.ps1` (run as 64-bit: No, enforce signature: No) |
 | Assignment | Required, devices or users |
 
-`health-install` copies the package to the PC, registers the two scheduled tasks (`\UpdateNotify\health agent` as
-SYSTEM, `\UpdateNotify\health screens` for the signed-in user) and starts the first check. A new exe or a changed
+`health-install` copies the package to the PC, registers the two scheduled tasks (`\ForcepointNotify\health agent` as
+SYSTEM, `\ForcepointNotify\health screens` for the signed-in user) and starts the first check. A new exe or a changed
 `health.yaml` changes the detection script, so Intune installs the new package.
 
 ## A new agent version

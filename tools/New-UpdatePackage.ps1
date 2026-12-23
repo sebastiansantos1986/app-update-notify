@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Turns a job folder into an Intune package: checks it, adds UpdateNotify.exe, writes the detection
+  Turns a job folder into an Intune package: checks it, adds ForcepointNotify.exe, writes the detection
   script and builds the .intunewin. Prints the exact Intune settings to use.
 
 .EXAMPLE
@@ -9,8 +9,8 @@
 .PARAMETER JobFolder
   Folder with job.yaml, the installer and any scripts the job names.
 
-.PARAMETER UpdateNotifyExe
-  UpdateNotify.exe from the latest build. Default: UpdateNotify.exe next to this script's folder, or in the job folder.
+.PARAMETER ForcepointNotifyExe
+  ForcepointNotify.exe from the latest build. Default: ForcepointNotify.exe next to this script's folder, or in the job folder.
 
 .PARAMETER IntuneWinAppUtil
   Microsoft's IntuneWinAppUtil.exe. Default: found in PATH or next to this script. Without it, everything
@@ -22,7 +22,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $JobFolder,
-    [string] $UpdateNotifyExe,
+    [string] $ForcepointNotifyExe,
     [string] $IntuneWinAppUtil,
     [string] $OutFolder
 )
@@ -32,15 +32,15 @@ $JobFolder = (Resolve-Path $JobFolder).Path
 $jobYaml = Join-Path $JobFolder 'job.yaml'
 if (-not (Test-Path $jobYaml)) { throw "No job.yaml in $JobFolder" }
 
-# 1. UpdateNotify.exe into the package
-if (-not $UpdateNotifyExe) {
-    $candidates = @((Join-Path (Split-Path $PSScriptRoot) 'UpdateNotify.exe'), (Join-Path $PSScriptRoot 'UpdateNotify.exe'), (Join-Path $JobFolder 'UpdateNotify.exe'))
-    $UpdateNotifyExe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+# 1. ForcepointNotify.exe into the package
+if (-not $ForcepointNotifyExe) {
+    $candidates = @((Join-Path (Split-Path $PSScriptRoot) 'ForcepointNotify.exe'), (Join-Path $PSScriptRoot 'ForcepointNotify.exe'), (Join-Path $JobFolder 'ForcepointNotify.exe'))
+    $ForcepointNotifyExe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
-if (-not $UpdateNotifyExe -or -not (Test-Path $UpdateNotifyExe)) { throw 'UpdateNotify.exe not found. Pass -UpdateNotifyExe <path to the exe from the latest build>.' }
-$packageExe = Join-Path $JobFolder 'UpdateNotify.exe'
-if ((Resolve-Path $UpdateNotifyExe).Path -ne $packageExe) { Copy-Item $UpdateNotifyExe $packageExe -Force }
-Write-Host "UpdateNotify $((Get-Item $packageExe).VersionInfo.FileVersion) is in the package."
+if (-not $ForcepointNotifyExe -or -not (Test-Path $ForcepointNotifyExe)) { throw 'ForcepointNotify.exe not found. Pass -ForcepointNotifyExe <path to the exe from the latest build>.' }
+$packageExe = Join-Path $JobFolder 'ForcepointNotify.exe'
+if ((Resolve-Path $ForcepointNotifyExe).Path -ne $packageExe) { Copy-Item $ForcepointNotifyExe $packageExe -Force }
+Write-Host "ForcepointNotify $((Get-Item $packageExe).VersionInfo.FileVersion) is in the package."
 
 # 2. Check job.yaml and the files it names (piped so PowerShell waits for the output)
 & $packageExe validate $jobYaml | Out-Host
@@ -60,8 +60,8 @@ if (-not $IntuneWinAppUtil) {
         Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 }
 if ($IntuneWinAppUtil) {
-    & $IntuneWinAppUtil -c $JobFolder -s 'UpdateNotify.exe' -o $OutFolder -q | Out-Host
-    $built = Join-Path $OutFolder 'UpdateNotify.intunewin'
+    & $IntuneWinAppUtil -c $JobFolder -s 'ForcepointNotify.exe' -o $OutFolder -q | Out-Host
+    $built = Join-Path $OutFolder 'ForcepointNotify.intunewin'
     $final = Join-Path $OutFolder "$id.intunewin"
     if (Test-Path $built) { Move-Item $built $final -Force; Write-Host "Built $final" }
 } else {
@@ -71,10 +71,10 @@ if ($IntuneWinAppUtil) {
 Write-Host ""
 Write-Host "Intune settings (Apps > Windows > Add > Windows app (Win32)):" -ForegroundColor Cyan
 Write-Host "  App package file:          $id.intunewin"
-Write-Host "  Install command:           UpdateNotify.exe install"
-Write-Host "  Uninstall command:         UpdateNotify.exe reset --id $id     (forgets the job; does not remove the app)"
+Write-Host "  Install command:           ForcepointNotify.exe install"
+Write-Host "  Uninstall command:         ForcepointNotify.exe reset --id $id     (forgets the job; does not remove the app)"
 Write-Host "  Install behavior:          System"
-Write-Host "  Device restart behavior:   No specific action   (UpdateNotify handles the restart and tells the user)"
+Write-Host "  Device restart behavior:   No specific action   (ForcepointNotify handles the restart and tells the user)"
 Write-Host "  Return codes:              keep the defaults (0 success, 3010 soft reboot, 1603 failed)"
 Write-Host "  Detection rules:           custom script $(Join-Path $OutFolder "Detect-$id.ps1")"
 Write-Host "                             (run as 32-bit: No, enforce signature check: No)"

@@ -1,5 +1,5 @@
 <#
-  Forcepoint VPN Client: runs as SYSTEM just before UpdateNotify restarts the PC.
+  Forcepoint VPN Client: runs as SYSTEM just before ForcepointNotify restarts the PC.
 
   1. Backs up the VPN configuration (gateways) so After-Install.ps1 can put it back.
   2. Stops the client and deletes the old sgipsecvpn service through Windows. Forcepoint's script only
@@ -9,13 +9,13 @@
      old client, its virtual adapter, its drivers and registry entries.
   The restart that follows releases the removed drivers, so 6.12.1 installs cleanly afterwards.
 
-  UpdateNotify sets: UPDATENOTIFY_JOB_DIR, UPDATENOTIFY_LOGS, UPDATENOTIFY_PACKAGE. Output goes to its log.
+  ForcepointNotify sets: FORCEPOINTNOTIFY_JOB_DIR, FORCEPOINTNOTIFY_LOGS, FORCEPOINTNOTIFY_PACKAGE. Output goes to its log.
 #>
 $ErrorActionPreference = 'Continue'
 
 $configDir = Join-Path $env:ProgramData 'Forcepoint\VPN Client'
-$backupDir = Join-Path $env:UPDATENOTIFY_JOB_DIR 'ConfigBackup'
-$cleanup   = Join-Path $env:UPDATENOTIFY_PACKAGE 'forcepoint_vpn_client_uninstaller.ps1'
+$backupDir = Join-Path $env:FORCEPOINTNOTIFY_JOB_DIR 'ConfigBackup'
+$cleanup   = Join-Path $env:FORCEPOINTNOTIFY_PACKAGE 'forcepoint_vpn_client_uninstaller.ps1'
 
 if (-not (Test-Path $cleanup)) {
     Write-Output "forcepoint_vpn_client_uninstaller.ps1 is missing from the package; nothing removed."
@@ -43,7 +43,7 @@ if ($LASTEXITCODE -ne 1060) {
 # 3. Forcepoint's clean-up (KB 000012180)
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $p = Start-Process -FilePath $ps -ArgumentList "-ExecutionPolicy Bypass -NoProfile -NonInteractive -File `"$cleanup`"" `
-     -WorkingDirectory $env:UPDATENOTIFY_LOGS -WindowStyle Hidden -PassThru
+     -WorkingDirectory $env:FORCEPOINTNOTIFY_LOGS -WindowStyle Hidden -PassThru
 if (-not $p.WaitForExit(20 * 60 * 1000)) {
     Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
     Write-Output "Forcepoint's clean-up did not finish within 20 minutes"

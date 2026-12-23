@@ -1,6 +1,6 @@
 # job.yaml: every setting
 
-One `job.yaml` per update, in the package folder next to UpdateNotify.exe. `UpdateNotify.exe validate job.yaml`
+One `job.yaml` per update, in the package folder next to ForcepointNotify.exe. `ForcepointNotify.exe validate job.yaml`
 checks it: a misspelt setting is an error (with its line number), never silently ignored.
 
 **Writing values**
@@ -10,7 +10,7 @@ checks it: a misspelt setting is an error (with its line number), never silently
 - Text must fit on one line.
 
 Placeholders you can use in `install.args` and `install.blocked_when.log_files`:
-- `{logs}`: the job's log folder, `C:\ProgramData\UpdateNotify\<id>\logs`
+- `{logs}`: the job's log folder, `C:\ProgramData\ForcepointNotify\<id>\logs`
 - `{package}`: the package folder
 - `{id}`: the job id
 
@@ -48,7 +48,7 @@ you give both, both must match.
 | Setting | Required | Default | Meaning |
 |---|---|---|---|
 | `file` | yes | | Installer in the package folder, `.exe` or `.msi` (an .msi is run with `msiexec /i`). |
-| `sha256` | yes | | The installer's SHA-256 (`UpdateNotify.exe hash file`). A different file is never run. |
+| `sha256` | yes | | The installer's SHA-256 (`ForcepointNotify.exe hash file`). A different file is never run. |
 | `args` | | | Silent install arguments, e.g. `'/quiet /norestart /log "{logs}\install.log"'`. |
 | `success_codes` | | `[0, 3010, 1641]` | Exit codes that mean success. The detect rules are checked too. |
 | `timeout_minutes` | | `30` | Stops the installer after this long. |
@@ -56,7 +56,7 @@ you give both, both must match.
 | `blocked_when` | | | How to tell the installer is stuck (below). |
 
 **blocked_when**: some installers stop and wait for a click that nobody can see, because Intune runs them as
-SYSTEM. Name the log line that means "stuck" and UpdateNotify stops the installer right away instead of
+SYSTEM. Name the log line that means "stuck" and ForcepointNotify stops the installer right away instead of
 waiting for the time limit.
 
 | Setting | Example | Meaning |
@@ -81,12 +81,12 @@ restart-and-retry path runs at most 2 times; after that the job reports failure 
 
 Scripts are run with Windows PowerShell 5.1 (64-bit), for up to 30 minutes. They get these environment
 variables:
-- `UPDATENOTIFY_JOB_ID`
-- `UPDATENOTIFY_JOB_DIR`: `C:\ProgramData\UpdateNotify\<id>`, a safe place to keep a backup
-- `UPDATENOTIFY_LOGS`
-- `UPDATENOTIFY_PACKAGE`
+- `FORCEPOINTNOTIFY_JOB_ID`
+- `FORCEPOINTNOTIFY_JOB_DIR`: `C:\ProgramData\ForcepointNotify\<id>`, a safe place to keep a backup
+- `FORCEPOINTNOTIFY_LOGS`
+- `FORCEPOINTNOTIFY_PACKAGE`
 
-Their output goes into the UpdateNotify log. A non-zero exit is logged, and the job carries on.
+Their output goes into the ForcepointNotify log. A non-zero exit is logged, and the job carries on.
 
 ## screens: words and branding
 

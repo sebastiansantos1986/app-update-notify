@@ -5,7 +5,7 @@
 # click "Restart now"), Forcepoint's clean-up (KB 000012180) runs just before the restart, and 6.12.1 installs
 # after the restart with the gateway settings put back.
 #
-# Package folder (UpdateNotify.exe and this file, plus):
+# Package folder (ForcepointNotify.exe and this file, plus):
 #   Forcepoint-VPN-Client-6.12.1.2012.exe     from Forcepoint
 #   forcepoint_vpn_client_uninstaller.ps1     from Forcepoint KB 000012180 (not in this repo)
 #   Before-Restart.ps1, After-Install.ps1     in this folder

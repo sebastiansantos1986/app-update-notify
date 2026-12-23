@@ -40,21 +40,21 @@ jobs:
           if ($bad) { throw "$bad PowerShell file(s) do not parse" }
 
       - name: Build
-        run: dotnet build UpdateNotify.slnx -c Release -p:UpdateNotifyVersion=$env:VERSION
+        run: dotnet build ForcepointNotify.slnx -c Release -p:ForcepointNotifyVersion=$env:VERSION
 
       - name: Test
-        run: dotnet test UpdateNotify.slnx -c Release --no-build --logger "console;verbosity=normal"
+        run: dotnet test ForcepointNotify.slnx -c Release --no-build --logger "console;verbosity=normal"
 
-      - name: Publish UpdateNotify.exe (one self-contained file)
+      - name: Publish ForcepointNotify.exe (one self-contained file)
         run: |
-          dotnet publish src/UpdateNotify/UpdateNotify.csproj -c Release -p:UpdateNotifyVersion=$env:VERSION -o out/publish
+          dotnet publish src/ForcepointNotify/ForcepointNotify.csproj -c Release -p:ForcepointNotifyVersion=$env:VERSION -o out/publish
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $exe = Get-Item out/publish/UpdateNotify.exe
+          $exe = Get-Item out/publish/ForcepointNotify.exe
           "{0:N1} MB, file version {1}" -f ($exe.Length / 1MB), $exe.VersionInfo.FileVersion | Write-Host
 
       - name: Smoke test the exe
         run: |
-          $exe = (Resolve-Path out/publish/UpdateNotify.exe).Path
+          $exe = (Resolve-Path out/publish/ForcepointNotify.exe).Path
           $out = & $exe validate examples/forcepoint-vpn/job.yaml | Out-String
           Write-Host $out
           # The installer and Forcepoint's script are not in the repo, so validate must report exactly that.
@@ -69,7 +69,7 @@ jobs:
 
       - name: Smoke test the health check commands
         run: |
-          $exe = (Resolve-Path out/publish/UpdateNotify.exe).Path
+          $exe = (Resolve-Path out/publish/ForcepointNotify.exe).Path
           $out = & $exe health-validate examples/health-check/health.yaml | Out-String
           Write-Host $out
           # The vendor icons are not in the repo, so validate must report exactly that (and nothing about the yaml itself).
@@ -83,20 +83,20 @@ jobs:
 
       - name: Gather the release folder
         run: |
-          $r = 'out/UpdateNotify'
+          $r = 'out/ForcepointNotify'
           New-Item -ItemType Directory -Path $r, "$r/tools", "$r/docs", "$r/examples" -Force | Out-Null
-          Copy-Item out/publish/UpdateNotify.exe $r
+          Copy-Item out/publish/ForcepointNotify.exe $r
           Copy-Item README.md $r
           Copy-Item docs/*.md "$r/docs"
           Copy-Item tools/*.ps1 "$r/tools"
           Copy-Item examples/* "$r/examples" -Recurse
-          (Get-FileHash "$r/UpdateNotify.exe" -Algorithm SHA256).Hash | Out-File "$r/UpdateNotify.exe.sha256" -Encoding ascii
-          Compress-Archive -Path "$r/*" -DestinationPath "out/UpdateNotify-$env:VERSION.zip"
+          (Get-FileHash "$r/ForcepointNotify.exe" -Algorithm SHA256).Hash | Out-File "$r/ForcepointNotify.exe.sha256" -Encoding ascii
+          Compress-Archive -Path "$r/*" -DestinationPath "out/ForcepointNotify-$env:VERSION.zip"
 
       - uses: actions/upload-artifact@v6
         with:
-          name: UpdateNotify-${{ env.VERSION }}
-          path: out/UpdateNotify
+          name: ForcepointNotify-${{ env.VERSION }}
+          path: out/ForcepointNotify
           if-no-files-found: error
 
   release:
@@ -113,7 +113,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd dl/UpdateNotify-*
-          zip -r ../../UpdateNotify.zip .
+          cd dl/ForcepointNotify-*
+          zip -r ../../ForcepointNotify.zip .
           cd ../..
-          gh release create "${GITHUB_REF_NAME}" UpdateNotify.zip --repo "${GITHUB_REPOSITORY}" --title "UpdateNotify ${GITHUB_REF_NAME}" --generate-notes
+          gh release create "${GITHUB_REF_NAME}" ForcepointNotify.zip --repo "${GITHUB_REPOSITORY}" --title "ForcepointNotify ${GITHUB_REF_NAME}" --generate-notes

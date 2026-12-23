@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>ForcepointNotify.Core</RootNamespace>
+    <Description>job.yaml format, screen text and detection script (no Windows APIs, no packages; unit-tested)</Description>
+  </PropertyGroup>
+
+</Project>

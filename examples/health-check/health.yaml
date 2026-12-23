@@ -68,5 +68,5 @@ apps:
     companion_patterns: ['*.msi']
     signer: BeyondTrust
     # Install.ps1 is IT's own script, so it can't be checked by a vendor signature: it runs only with one of these
-    # SHA-256 values. Get it with "UpdateNotify.exe hash Install.ps1" (or from the PC's log) and add it here.
+    # SHA-256 values. Get it with "ForcepointNotify.exe hash Install.ps1" (or from the PC's log) and add it here.
     script_sha256: []

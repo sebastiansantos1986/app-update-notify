@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ForcepointNotify.Core/ForcepointNotify.Core.csproj" />
+    <Project Path="src/ForcepointNotify/ForcepointNotify.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ForcepointNotify.Core.Tests/ForcepointNotify.Core.Tests.csproj" />
+  </Folder>
+</Solution>

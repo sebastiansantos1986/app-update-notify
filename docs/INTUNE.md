@@ -7,11 +7,11 @@
 | Tab | Setting | Value |
 |---|---|---|
 | App information | App package file | `<id>.intunewin` |
-| | Name | e.g. `Forcepoint VPN Client 6.12.1 (UpdateNotify)` |
-| Program | Install command | `UpdateNotify.exe install` |
-| | Uninstall command | `UpdateNotify.exe reset --id <id>` (forgets the job; it doesn't remove the app) |
+| | Name | e.g. `Forcepoint VPN Client 6.12.1 (ForcepointNotify)` |
+| Program | Install command | `ForcepointNotify.exe install` |
+| | Uninstall command | `ForcepointNotify.exe reset --id <id>` (forgets the job; it doesn't remove the app) |
 | | Install behavior | **System** |
-| | Device restart behavior | **No specific action**. UpdateNotify restarts the PC itself, after telling the user. |
+| | Device restart behavior | **No specific action**. ForcepointNotify restarts the PC itself, after telling the user. |
 | | Return codes | Keep the defaults: 0 success, 1707 success, 3010 soft reboot, 1641 hard reboot, 1618 retry. |
 | Requirements | Architecture | x64 |
 | | Minimum OS | Windows 10 1809 or later |
@@ -31,14 +31,14 @@
 ## Troubleshooting a PC
 
 Run these on the PC, as an administrator:
-- `C:\ProgramData\UpdateNotify\<id>\logs\updatenotify.log`: every step, with times
-- `C:\ProgramData\UpdateNotify\<id>\logs\`: the installer's own logs, if `args` writes them to `{logs}`
-- `UpdateNotify.exe status | Out-Host`: where the job is
-- Task Scheduler, folder `\UpdateNotify`: the job's agent and screens tasks, while it waits for the restart
-- `UpdateNotify.exe reset --id <id> | Out-Host`: start the job again from scratch on this PC
+- `C:\ProgramData\ForcepointNotify\<id>\logs\updatenotify.log`: every step, with times
+- `C:\ProgramData\ForcepointNotify\<id>\logs\`: the installer's own logs, if `args` writes them to `{logs}`
+- `ForcepointNotify.exe status | Out-Host`: where the job is
+- Task Scheduler, folder `\ForcepointNotify`: the job's agent and screens tasks, while it waits for the restart
+- `ForcepointNotify.exe reset --id <id> | Out-Host`: start the job again from scratch on this PC
 
 Errors that happen before the job's log exists (for example, job.yaml can't be read) go to
-`C:\Windows\Temp\UpdateNotify-errors.log`.
+`C:\Windows\Temp\ForcepointNotify-errors.log`.
 
 ## A new version of the same app
 
