@@ -23,6 +23,11 @@ forcepoint-vpn\
 
 ## What users see
 
+Two sets of screens: [update jobs](#update-jobs) and [Forcepoint Notify Health](#forcepoint-notify-health-it-device-health).
+Every screen is movable and carries the Forcepoint logo.
+
+### Update jobs
+
 Users see nothing at all when the normal silent install works. If the update needs a restart, they see these four
 screens. There is no postpone. The times, the words, the logo and the colour all come from job.yaml.
 
@@ -44,6 +49,42 @@ screens. There is no postpone. The times, the words, the logo and the colour all
 
 User guide to share with users, same screenshots: [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
 Run `ForcepointNotify.exe preview job.yaml` to see every screen on your own PC; it installs and restarts nothing.
+
+### Forcepoint Notify Health (IT Device Health)
+
+Users see nothing while the PC is healthy. The check runs at startup and every 4 hours as SYSTEM, puts back missing
+security software, and asks for a restart only when one is needed.
+
+**1. A notice in the corner** after something was fixed and the PC needs a restart:
+
+<img src="docs/images/health/1-health-notice.png" alt="Corner notice: your PC needs a restart" width="460">
+
+**2. The IT Device Health window**: what was checked, what was fixed, and the restart deadline (2-day grace period,
+with reminders):
+
+<img src="docs/images/health/2-health-window.png" alt="IT Device Health window with each agent's status and the restart deadline" width="700">
+
+**3. Grace period over: the 1-hour warning.** It stays on top and can be dragged aside, but not postponed:
+
+<img src="docs/images/health/3-health-final-warning.png" alt="Your PC restarts in 1 hour" width="700">
+
+**4. If they close the warning**, a corner notice keeps the same timer. Closing that notice restarts the PC:
+
+<img src="docs/images/health/4-health-final-toast.png" alt="Corner countdown: closing it restarts the PC" width="460">
+
+**5. After the restart**, the PC is compliant:
+
+<img src="docs/images/health/5-health-compliant.png" alt="Your PC is compliant" width="700">
+
+**Check my device (Company Portal).** When a user or the Service Desk runs it, they watch the check as it happens,
+then see the result:
+
+<img src="docs/images/health/6-check-running.png" alt="Checking your PC, step 3 of 4" width="700">
+
+<img src="docs/images/health/7-check-done.png" alt="All done, your PC is compliant" width="700">
+
+Run `ForcepointNotify.exe health-preview` to see every health screen on your own PC; it installs and restarts nothing.
+Details: [docs/HEALTH.md](docs/HEALTH.md).
 
 ## Make a package (5 minutes)
 

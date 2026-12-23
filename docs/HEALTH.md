@@ -21,6 +21,15 @@ Windows updates themselves are installed by your Intune update rings; the check 
 restart. Set the ring's restart deadline a little longer than the grace period (e.g. 3 days) so the health check's
 screens come first.
 
+## What users see
+
+The window title is **IT Device Health**. All screens are in the [README](../README.md#forcepoint-notify-health-it-device-health):
+
+| Restart needed | Check my device (Company Portal) |
+|---|---|
+| <img src="images/health/2-health-window.png" width="380"> | <img src="images/health/6-check-running.png" width="380"> |
+| <img src="images/health/3-health-final-warning.png" width="380"> | <img src="images/health/7-check-done.png" width="380"> |
+
 ## Files
 
 | File | Where | What |
