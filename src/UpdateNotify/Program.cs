@@ -218,6 +218,7 @@ public static partial class Program
         Tasks.Remove(paths);
         Runner.TryDelete(paths.StateFile);
         Runner.TryDelete(paths.HealthStateFile);
+        Runner.TryDelete(paths.HealthProgressFile);
         Machine.ClearRequests(paths);
         foreach (var dir in new[] { paths.SecretsDir, paths.DownloadsDir })
         {

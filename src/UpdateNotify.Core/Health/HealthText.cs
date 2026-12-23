@@ -99,6 +99,65 @@ public static class HealthText
         };
     }
 
+    // ---- "Check my device" progress (screens 5 and 5b)
+
+    public const string ProgressTitle = "Checking your PC…";
+    public const string ProgressIntro =
+        "We are making sure your security software and updates are in place, and fixing anything that is missing. You can keep working.";
+
+    public static string ProgressStepText(HealthProgress p) => $"Step {Math.Max(1, p.StepNumber)} of {p.Total}";
+
+    public static string ProgressFooter(DateTimeOffset startedLocal) =>
+        $"Started from Company Portal at {startedLocal.ToString("h:mm tt", En)}. You can hide this window; the check keeps running.";
+
+    public const string LineChecking = "Checking…";
+    public const string LineWaiting = "Waiting…";
+
+    public static string LineInstalling(FixReason reason, string? version) => reason switch
+    {
+        FixReason.Outdated => $"Out of date. Updating{(version is null ? "" : $" to {version}")}…",
+        FixReason.NotRunning => "Wasn't working. Reinstalling…",
+        FixReason.ServiceStarted => "Service wasn't running. Starting it…",
+        _ => $"Was missing. Installing{(version is null ? "" : $" version {version}")}…",
+    };
+
+    public static string DoneTitle(HealthProgress p) =>
+        p.Items.Any(i => i.Result?.Status is ItemStatus.Failed or ItemStatus.Waiting) ? "Check finished" : "All done. Your PC is compliant";
+
+    public static string DoneText(HealthProgress p)
+    {
+        if (p.Items.Any(i => i.Result?.Status is ItemStatus.Failed or ItemStatus.Waiting))
+            return "Some items couldn't be fixed yet. We'll try again in a few hours, and IT can see the details.";
+        int n = p.FixedCount;
+        return n == 0 ? "Everything was already in place. No restart is needed."
+                      : $"We checked everything and fixed {n} item{(n == 1 ? "" : "s")}. No restart is needed.";
+    }
+
+    public static string DoneFooter(DateTimeOffset finishedLocal, string help) => $"Checked at {finishedLocal.ToString("h:mm tt", En)}. {help}";
+
+    /// <summary>The chip at the end of a finished row.</summary>
+    public static string ResultChip(HealthItem r) => r.Status switch
+    {
+        ItemStatus.Ok => "OK",
+        ItemStatus.Fixed => "Fixed",
+        ItemStatus.FixedNeedsRestart or ItemStatus.NeedsRestart => RestartChip,
+        ItemStatus.Waiting => "Waiting",
+        _ => "Couldn't fix",
+    };
+
+    /// <summary>The line under a finished row.</summary>
+    public static string ResultLine(HealthItem r, DateTimeOffset nowLocal) => r.Status switch
+    {
+        ItemStatus.Fixed or ItemStatus.FixedNeedsRestart => r.Reason switch
+        {
+            FixReason.Missing => "Was missing. Installed just now.",
+            FixReason.Outdated when r.ToVersion is { } v => $"Updated to {v} just now.",
+            FixReason.ServiceStarted => "Service wasn't running. Started it.",
+            _ => "Repaired just now.",
+        },
+        _ => ItemLine(r, nowLocal),
+    };
+
     /// <summary>"1-hour", "30-minute".</summary>
     public static string Duration(int minutes) =>
         minutes % 60 == 0 ? $"{minutes / 60}-hour" : $"{minutes}-minute";

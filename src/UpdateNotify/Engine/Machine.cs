@@ -70,6 +70,6 @@ public static class Machine
 
     public static void ClearRequests(JobPaths paths)
     {
-        foreach (var name in new[] { Requests.RestartNow, Requests.Acknowledged }) TakeRequest(paths, name);
+        foreach (var name in new[] { Requests.RestartNow, Requests.Acknowledged, Requests.CheckNow }) TakeRequest(paths, name);
     }
 }

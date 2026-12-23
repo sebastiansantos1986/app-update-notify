@@ -386,3 +386,45 @@ public class HealthTextTests
         Assert.Contains("\r\n", s, StringComparison.Ordinal);
     }
 }
+
+public class HealthProgressTests
+{
+    private static HealthProgress Sample()
+    {
+        var p = new HealthProgress { ShowToUser = true };
+        foreach (var k in new[] { "cs", "dse", "bt", "windows-updates" }) p.Items.Add(new ProgressItem { Key = k, Name = k });
+        return p;
+    }
+
+    [Fact]
+    public void StepsAndFraction()
+    {
+        var p = Sample();
+        Assert.Equal("Step 1 of 4", HealthText.ProgressStepText(p));
+        p.Items[0].Step = ProgressStep.Done; p.Items[0].Result = new HealthItem { Key = "cs", Name = "cs", Status = ItemStatus.Ok };
+        p.Items[1].Step = ProgressStep.Done; p.Items[1].Result = new HealthItem { Key = "dse", Name = "dse", Status = ItemStatus.Ok };
+        p.Items[2].Step = ProgressStep.Installing;
+        Assert.Equal("Step 3 of 4", HealthText.ProgressStepText(p));
+        Assert.Equal(2.5 / 4, p.Fraction, 3);
+        var back = HealthProgress.FromJson(p.ToJson())!;
+        Assert.Equal(ProgressStep.Installing, back.Items[2].Step);
+        Assert.Equal(p.RunId, back.RunId);
+    }
+
+    [Fact]
+    public void DoneWords()
+    {
+        var p = Sample();
+        foreach (var i in p.Items) { i.Step = ProgressStep.Done; i.Result = new HealthItem { Key = i.Key, Name = i.Name, Status = ItemStatus.Ok }; }
+        p.Finished = true;
+        Assert.Equal("All done. Your PC is compliant", HealthText.DoneTitle(p));
+        Assert.Equal("Everything was already in place. No restart is needed.", HealthText.DoneText(p));
+        p.Items[2].Result = p.Items[2].Result! with { Status = ItemStatus.Fixed, Reason = FixReason.Missing };
+        Assert.Equal("We checked everything and fixed 1 item. No restart is needed.", HealthText.DoneText(p));
+        Assert.Equal("Fixed", HealthText.ResultChip(p.Items[2].Result!));
+        Assert.Equal("Was missing. Installed just now.", HealthText.ResultLine(p.Items[2].Result!, DateTimeOffset.Now));
+        p.Items[3].Result = p.Items[3].Result! with { Status = ItemStatus.Failed };
+        Assert.Equal("Check finished", HealthText.DoneTitle(p));
+        Assert.Equal("Was missing. Installing version 25.8.840…", HealthText.LineInstalling(FixReason.Missing, "25.8.840"));
+    }
+}

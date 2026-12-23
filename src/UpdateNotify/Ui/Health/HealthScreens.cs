@@ -29,6 +29,10 @@ public sealed class HealthScreens
     private FinalWarningWindow? _final;
     private FinalToast? _finalToast;
     private CompliantWindow? _compliant;
+    private ProgressWindow? _progressWin;
+    private CheckDoneWindow? _doneWin;
+    private string? _progressJson;
+    private string? _progressHiddenRun;
     private bool _restartRequested;
     private DateTimeOffset _finalToastHiddenUntil = DateTimeOffset.MinValue;
 
@@ -49,8 +53,66 @@ public sealed class HealthScreens
         return img;
     }
 
+    private ImageSource? Icon(ProgressItem item)
+    {
+        if (!_icons.TryGetValue(item.Key, out var img)) _icons[item.Key] = img = Branding.LoadPng(_paths.PackageDir, item.Icon);
+        return img;
+    }
+
+    /// <summary>
+    /// "Check my device" from Company Portal: shows the live progress, then "All done" (or hands over to the
+    /// compliance window when a restart is needed). True while it is showing something, so nothing else interrupts.
+    /// </summary>
+    private bool ShowPortalCheck()
+    {
+        if (_doneWin is not null) return true;
+        var p = HealthAgent.ReadProgress(_paths);
+        if (p is not { ShowToUser: true } || p.RunId == _prefs.SeenProgressRun || DateTimeOffset.UtcNow - p.StartedAt > HealthProgress.GiveUpAfter)
+        {
+            _progressWin?.CloseByCode();
+            return false;
+        }
+
+        if (!p.Finished)
+        {
+            if (_progressHiddenRun == p.RunId) return true; // hidden by the user; the check keeps running
+            string json = p.ToJson();
+            if (_progressWin is null)
+            {
+                _progressWin = new ProgressWindow(Icon);
+                _progressWin.DismissedByUser += () => _progressHiddenRun = p.RunId;
+                _progressWin.Closed += (_, _) => _progressWin = null;
+                _progressWin.Show(p);
+                _progressJson = json;
+                _progressWin.ShowFocused();
+            }
+            else if (json != _progressJson)
+            {
+                _progressJson = json;
+                _progressWin.Show(p);
+            }
+            return true;
+        }
+
+        _progressWin?.CloseByCode();
+        _prefs.SeenProgressRun = p.RunId;
+        _prefs.Save();
+        if (p.EndPhase is HealthPhase.RestartPending or HealthPhase.FinalWarning)
+        {
+            // A restart is needed: show the compliance window now (not just a reminder later).
+            _prefs.SeenDeadline = null;
+            _prefs.Save();
+            return false;
+        }
+        _doneWin = new CheckDoneWindow(p, Icon);
+        _doneWin.Closed += (_, _) => _doneWin = null;
+        _doneWin.ShowFocused();
+        return true;
+    }
+
     private void Tick()
     {
+        if (ShowPortalCheck()) return;
         var state = HealthAgent.ReadState(_paths);
         if (state is null) { Quit(); return; }
         var now = DateTimeOffset.Now;
@@ -195,6 +257,9 @@ public sealed class HealthScreens
     private void ShowCompliantOrQuit(HealthState state)
     {
         CloseAll();
+        if (HealthAgent.ReadProgress(_paths) is { ShowToUser: true, Finished: false } p && p.RunId != _prefs.SeenProgressRun
+            && DateTimeOffset.UtcNow - p.StartedAt < HealthProgress.GiveUpAfter)
+            return; // a check from Company Portal is starting or running: stay to show it
         if (_compliant is not null) return;
         if (state.CompliantNoticeId is { } id && id != _prefs.SeenCompliantNotice)
         {
@@ -236,6 +301,7 @@ public sealed class HealthScreens
     {
         _timer.Stop();
         CloseAll();
+        _progressWin?.CloseByCode();
         _app.Shutdown();
     }
 
@@ -243,7 +309,7 @@ public sealed class HealthScreens
     public static int Run(string id)
     {
         var paths = new JobPaths(id);
-        if (!File.Exists(paths.HealthStateFile)) return 0;
+        if (!File.Exists(paths.HealthStateFile) && !File.Exists(paths.HealthProgressFile)) return 0;
         using var single = new Mutex(true, $@"Local\UpdateNotify-health-screens-{id}", out bool first);
         if (!first) return 0;
         var load = HealthLoader.LoadFile(Path.Combine(paths.PackageDir, HealthLoader.FileName));
@@ -265,6 +331,7 @@ internal sealed class HealthUserPrefs
     public DateTimeOffset SnoozeUntil { get; set; }
     public DateTimeOffset? FinalDismissedFor { get; set; }
     public string? SeenCompliantNotice { get; set; }
+    public string? SeenProgressRun { get; set; }
 
     private string? _file;
 

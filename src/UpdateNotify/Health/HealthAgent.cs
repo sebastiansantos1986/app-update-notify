@@ -71,8 +71,10 @@ public sealed partial class HealthAgent
     {
         Log.Info($"Health check {typeof(HealthAgent).Assembly.GetName().Version} on {Environment.MachineName}, {WindowsUpdateProbe.Describe()}");
         if (Machine.TakeRequest(_paths, Requests.RestartNow)) Log.Info("Ignored a 'restart now' request left from before this check.");
+        bool fromPortal = Machine.TakeRequest(_paths, Requests.CheckNow);
+        if (fromPortal) Log.Info("This check was asked for from Company Portal (Check my device); showing its progress.");
 
-        var state = Check(ReadState(_paths));
+        var state = Check(ReadState(_paths), fromPortal);
         Save(state);
         UploadLog(ref logStart);
         if (state.Phase is not (HealthPhase.RestartPending or HealthPhase.FinalWarning)) return 0;
@@ -102,9 +104,11 @@ public sealed partial class HealthAgent
                 StartScreens();
             }
 
-            if (now >= nextCheck && phase == HealthPhase.RestartPending)
+            bool portal = Machine.TakeRequest(_paths, Requests.CheckNow);
+            if (portal) Log.Info("Check my device was clicked in Company Portal; checking now.");
+            if (portal || (now >= nextCheck && phase == HealthPhase.RestartPending))
             {
-                state = Check(state);
+                state = Check(state, portal);
                 Save(state);
                 UploadLog(ref logStart);
                 if (state.Phase is not (HealthPhase.RestartPending or HealthPhase.FinalWarning)) return 0;
@@ -123,44 +127,76 @@ public sealed partial class HealthAgent
 
     // ---------------------------------------------------------------- the check
 
-    private HealthState Check(HealthState? prev)
+    private HealthProgress? _progress;
+
+    private HealthState Check(HealthState? prev, bool showToUser = false)
     {
         var items = new List<HealthItem>();
         bool arm64 = WindowsUpdateProbe.IsArm64();
         using var blob = _sas is null ? null : new BlobClient(_spec.Blob.ContainerUrl, _sas);
         var waiting = HealthPolicy.WaitingForRestart(prev, Machine.BootTime());
-        foreach (var app in _spec.Apps)
+        var apps = _spec.Apps.Where(a => a.Supports(arm64)).ToList();
+        foreach (var skipped in _spec.Apps.Where(a => !a.Supports(arm64))) Log.Info($"[{skipped.Key}] not for this PC's architecture; skipped");
+
+        _progress = new HealthProgress
         {
-            if (!app.Supports(arm64)) { Log.Info($"[{app.Key}] not for this PC's architecture; skipped"); continue; }
+            ShowToUser = showToUser,
+            Items = apps.Select(a => new ProgressItem { Key = a.Key, Name = a.Name, Icon = a.Icon, Line = HealthText.LineWaiting })
+                .Concat(_spec.WindowsUpdates is { } w
+                    ? new[] { new ProgressItem { Key = HealthText.WindowsUpdateKey, Name = w.Name, Icon = w.Icon, Line = HealthText.LineWaiting } }
+                    : Array.Empty<ProgressItem>())
+                .ToList(),
+        };
+        SaveProgress();
+        if (showToUser) StartScreens();
+
+        foreach (var app in apps)
+        {
+            Progress(app.Key, ProgressStep.Checking, HealthText.LineChecking);
+            HealthItem result;
             if (waiting.TryGetValue(app.Key, out var pending))
             {
                 Log.Info($"[{app.Key}] installed {pending.FixedAt?.ToLocalTime():yyyy-MM-dd HH:mm}; waiting for the restart");
-                items.Add(pending);
-                continue;
+                result = pending;
             }
-            try { items.Add(CheckApp(app, blob, arm64)); }
-            catch (Exception e) when (e is not OutOfMemoryException)
+            else
             {
-                Log.Error($"[{app.Key}] check failed: {Redact(e.ToString())}");
-                items.Add(Item(app, ItemStatus.Failed, detail: Redact(e.Message)));
+                try { result = CheckApp(app, blob, arm64); }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    Log.Error($"[{app.Key}] check failed: {Redact(e.ToString())}");
+                    result = Item(app, ItemStatus.Failed, detail: Redact(e.Message));
+                }
             }
+            items.Add(result);
+            Progress(app.Key, ProgressStep.Done, null, result);
         }
 
         if (_spec.WindowsUpdates is { } wu)
         {
-            string? pending = WindowsUpdateProbe.RestartPending();
-            Log.Info($"[windows-updates] {pending ?? "no restart waiting"}");
-            items.Add(new HealthItem
+            Progress(HealthText.WindowsUpdateKey, ProgressStep.Checking, HealthText.LineChecking);
+            string? pendingWu = WindowsUpdateProbe.RestartPending();
+            Log.Info($"[windows-updates] {pendingWu ?? "no restart waiting"}");
+            var wuItem = new HealthItem
             {
                 Key = HealthText.WindowsUpdateKey,
                 Name = wu.Name,
                 Icon = wu.Icon,
-                Status = pending is null ? ItemStatus.Ok : ItemStatus.NeedsRestart,
-                Detail = pending,
-            });
+                Status = pendingWu is null ? ItemStatus.Ok : ItemStatus.NeedsRestart,
+                Detail = pendingWu,
+            };
+            items.Add(wuItem);
+            Progress(HealthText.WindowsUpdateKey, ProgressStep.Done, null, wuItem);
         }
 
         var state = HealthPolicy.Next(prev, items, DateTimeOffset.UtcNow, Machine.BootTime(), _spec);
+        // The progress rows show what this restart cycle still needs (an agent installed earlier waits for the restart).
+        foreach (var row in _progress.Items)
+            if (state.Items.FirstOrDefault(i => i.Key == row.Key) is { } final) row.Result = final;
+        _progress.Finished = true;
+        _progress.FinishedAt = DateTimeOffset.UtcNow;
+        _progress.EndPhase = state.Phase;
+        SaveProgress();
         Log.Info($"Result: {state.Phase}" + (state.Deadline is { } d ? $", restart by {d.ToLocalTime():yyyy-MM-dd HH:mm}" : "")
                  + $" | {string.Join(", ", state.Items.Select(i => $"{i.Key}={i.Status}"))}");
         return state;
@@ -198,6 +234,7 @@ public sealed partial class HealthAgent
         if (present && !outdated)
         {
             if (probe.Running(app)) return Item(app, ItemStatus.Ok);
+            Progress(app.Key, ProgressStep.Installing, HealthText.LineInstalling(FixReason.ServiceStarted, null));
             foreach (var svc in probe.StoppedServices)
             {
                 Log.Info($"[{app.Key}] starting service {svc}");
@@ -211,6 +248,7 @@ public sealed partial class HealthAgent
         Log.Info($"[{app.Key}] needs fixing: {reason}{(outdated ? $" ({probe.Version} < {required})" : "")}");
         if (pick is null || blob is null) return Item(app, ItemStatus.Failed, reason, detail: $"can't download: {listProblem}");
 
+        Progress(app.Key, ProgressStep.Installing, HealthText.LineInstalling(reason, pick.Version?.ToString()));
         int code = Install(app, pick, blob, out string? problem);
         if (problem is not null) return Item(app, ItemStatus.Failed, reason, detail: problem);
         if (code == 1618) return Item(app, ItemStatus.Waiting, reason, detail: "another installation is running (1618)");
@@ -381,6 +419,34 @@ public sealed partial class HealthAgent
         string tmp = _paths.HealthStateFile + ".tmp";
         File.WriteAllText(tmp, state.ToJson());
         File.Move(tmp, _paths.HealthStateFile, overwrite: true);
+    }
+
+    private void Progress(string key, ProgressStep step, string? line, HealthItem? result = null)
+    {
+        if (_progress?.Items.FirstOrDefault(i => i.Key == key) is not { } row) return;
+        row.Step = step;
+        row.Line = line;
+        if (result is not null) row.Result = result;
+        SaveProgress();
+    }
+
+    private void SaveProgress()
+    {
+        if (_progress is null) return;
+        try
+        {
+            string tmp = _paths.HealthProgressFile + ".tmp";
+            File.WriteAllText(tmp, _progress.ToJson());
+            File.Move(tmp, _paths.HealthProgressFile, overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn($"Could not save progress: {e.Message}"); }
+    }
+
+    public static HealthProgress? ReadProgress(JobPaths paths)
+    {
+        try { return File.Exists(paths.HealthProgressFile) ? HealthProgress.FromJson(File.ReadAllText(paths.HealthProgressFile)) : null; }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
     }
 
     private void StartScreens()

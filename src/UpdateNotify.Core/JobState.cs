@@ -80,4 +80,7 @@ public static class Requests
 
     /// <summary>The user closed the "done" or "failed" screen; the agent can clean up.</summary>
     public const string Acknowledged = "acknowledged";
+
+    /// <summary>Health check: "Check my device" was clicked in Company Portal; run a check now and show its progress.</summary>
+    public const string CheckNow = "check-now";
 }

@@ -27,6 +27,7 @@ public sealed class JobPaths(string jobId)
 
     /// <summary>Health check: its state, its log, and two folders only SYSTEM and Administrators can read.</summary>
     public string HealthStateFile => Path.Combine(JobDir, "health-state.json");
+    public string HealthProgressFile => Path.Combine(JobDir, "health-progress.json");
     public string HealthLogFile => Path.Combine(LogsDir, "health.log");
     public string SecretsDir => Path.Combine(JobDir, "secrets");
     public string DownloadsDir => Path.Combine(JobDir, "downloads");

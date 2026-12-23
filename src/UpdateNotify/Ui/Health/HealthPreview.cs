@@ -37,6 +37,13 @@ public sealed class HealthPreview : ScreenWindow
         Add(panel, "4. Final notice (after closing the warning)", () => ShowFinalToast(TimeSpan.FromMinutes(spec.FinalWarningMinutes - 1)));
         Add(panel, "5. Compliant after the restart", () =>
             new CompliantWindow(_items.Select(i => i with { Status = ItemStatus.Ok }).ToList(), ItemIcon).ShowFocused());
+        Add(panel, "6. Check my device: while it runs", () =>
+        {
+            var w = new ProgressWindow(i => Branding.LoadPng(_dir, i.Icon));
+            w.Show(SampleProgress(finished: false));
+            w.ShowFocused();
+        });
+        Add(panel, "7. Check my device: finished", () => new CheckDoneWindow(SampleProgress(finished: true), i => Branding.LoadPng(_dir, i.Icon)).ShowFocused());
         var close = new Button { Content = "Close preview", Style = (Style)FindResource("Button.Primary"), Margin = new Thickness(0, 14, 0, 0) };
         close.Click += (_, _) => Application.Current.Shutdown();
         panel.Children.Add(close);
@@ -64,6 +71,26 @@ public sealed class HealthPreview : ScreenWindow
         if (spec.WindowsUpdates is { } wu)
             items.Add(new HealthItem { Key = HealthText.WindowsUpdateKey, Name = wu.Name, Icon = wu.Icon, Status = ItemStatus.NeedsRestart });
         return items;
+    }
+
+    private HealthProgress SampleProgress(bool finished)
+    {
+        var p = new HealthProgress { ShowToUser = true, StartedAt = DateTimeOffset.UtcNow.AddMinutes(-1) };
+        for (int n = 0; n < _items.Count; n++)
+        {
+            var it = _items[n];
+            var row = new ProgressItem { Key = it.Key, Name = it.Name, Icon = it.Icon };
+            if (finished || n < 2)
+            {
+                row.Step = ProgressStep.Done;
+                row.Result = it with { Status = n == 2 ? ItemStatus.Fixed : ItemStatus.Ok, Reason = n == 2 ? FixReason.Missing : FixReason.None };
+            }
+            else if (n == 2) { row.Step = ProgressStep.Installing; row.Line = HealthText.LineInstalling(FixReason.Missing, "25.8.840"); }
+            else row.Line = HealthText.LineWaiting;
+            p.Items.Add(row);
+        }
+        if (finished) { p.Finished = true; p.FinishedAt = DateTimeOffset.UtcNow; p.EndPhase = HealthPhase.Compliant; }
+        return p;
     }
 
     private DateTimeOffset SampleDeadline => DateTimeOffset.Now + HealthPolicy.Grace(_spec) - TimeSpan.FromMinutes(77);
