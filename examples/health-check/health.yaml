@@ -62,6 +62,8 @@ apps:
     name: BeyondTrust EPM
     icon: beyondtrust.png
     detect_name: BeyondTrust Privilege Management Package Manager
+    # Any one of these present counts; any that are stopped get started.
+    detect_services: ["Package Manager Service", "Avecto Defendpoint Service", IC3Adapter]
     blob_folder: X64 Intel/BeyondTrustPMC
     blob_folder_arm64: ARM64/BeyondTrustPMC
     main_file: Install.ps1
