@@ -62,3 +62,42 @@ public sealed class HealthProgress
         catch (JsonException) { return null; }
     }
 }
+
+/// <summary>
+/// What the "Checking your PC" window shows. A healthy PC is checked in a second or two, too fast to read, so the
+/// window reveals finished rows one at a time (one per screen tick) instead of all at once.
+/// </summary>
+public static class ProgressPacer
+{
+    /// <summary>
+    /// A copy of <paramref name="real"/> that shows only the first <paramref name="shownDone"/> finished rows as
+    /// finished; the next finished row is shown as "Checking…" and the rest as "Waiting…". Rows still running in the
+    /// real check are shown as they are. Finished only once every row is shown.
+    /// </summary>
+    public static HealthProgress View(HealthProgress real, int shownDone)
+    {
+        var copy = HealthProgress.FromJson(real.ToJson()) ?? real;
+        int done = 0;
+        bool nextShown = false;
+        foreach (var item in copy.Items)
+        {
+            if (item.Step == ProgressStep.Done && done < shownDone) { done++; continue; }
+            if (item.Step == ProgressStep.Pending) continue;
+            // Not revealed yet, or still running in the real check: one spinner at a time, the rest "Waiting…".
+            if (!nextShown)
+            {
+                if (item.Step == ProgressStep.Done) { item.Result = null; item.Step = ProgressStep.Checking; item.Line = HealthText.LineChecking; }
+                nextShown = true;
+            }
+            else { item.Result = null; item.Step = ProgressStep.Pending; item.Line = null; }
+        }
+        copy.Finished = real.Finished && copy.Items.All(i => i.Step == ProgressStep.Done);
+        return copy;
+    }
+
+    /// <summary>How many rows the real check has finished.</summary>
+    public static int DoneCount(HealthProgress real) => real.Items.Count(i => i.Step == ProgressStep.Done);
+
+    /// <summary>How long the finished list stays up (all rows ticked) before "All done" replaces it.</summary>
+    public static readonly TimeSpan HoldWhenFinished = TimeSpan.FromSeconds(2);
+}

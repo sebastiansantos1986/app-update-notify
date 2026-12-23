@@ -33,6 +33,9 @@ public sealed class HealthScreens
     private CheckDoneWindow? _doneWin;
     private string? _progressJson;
     private string? _progressHiddenRun;
+    private string? _pacedRun;
+    private int _shownDone;
+    private DateTimeOffset? _holdUntil;
     private bool _restartRequested;
     private DateTimeOffset _finalToastHiddenUntil = DateTimeOffset.MinValue;
 
@@ -73,25 +76,39 @@ public sealed class HealthScreens
             return false;
         }
 
-        if (!p.Finished)
+        bool hidden = _progressHiddenRun == p.RunId;
+        if (_pacedRun != p.RunId) { _pacedRun = p.RunId; _shownDone = 0; _holdUntil = null; }
+        if (hidden && !p.Finished) return true; // hidden by the user; the check keeps running
+        if (!hidden)
         {
-            if (_progressHiddenRun == p.RunId) return true; // hidden by the user; the check keeps running
-            string json = p.ToJson();
-            if (_progressWin is null)
+            // Reveal one finished row per tick so a fast check can still be followed, then hold the full list briefly.
+            if (_shownDone < ProgressPacer.DoneCount(p)) _shownDone++;
+            var view = ProgressPacer.View(p, _shownDone);
+            bool holding = false;
+            if (view.Finished)
             {
-                _progressWin = new ProgressWindow(Icon);
-                _progressWin.DismissedByUser += () => _progressHiddenRun = p.RunId;
-                _progressWin.Closed += (_, _) => _progressWin = null;
-                _progressWin.Show(p);
-                _progressJson = json;
-                _progressWin.ShowFocused();
+                _holdUntil ??= DateTimeOffset.UtcNow + ProgressPacer.HoldWhenFinished;
+                holding = DateTimeOffset.UtcNow < _holdUntil;
             }
-            else if (json != _progressJson)
+            if (!view.Finished || holding)
             {
-                _progressJson = json;
-                _progressWin.Show(p);
+                string json = view.ToJson();
+                if (_progressWin is null)
+                {
+                    _progressWin = new ProgressWindow(Icon);
+                    _progressWin.DismissedByUser += () => _progressHiddenRun = p.RunId;
+                    _progressWin.Closed += (_, _) => _progressWin = null;
+                    _progressWin.Show(view);
+                    _progressJson = json;
+                    _progressWin.ShowOnTop();
+                }
+                else if (json != _progressJson)
+                {
+                    _progressJson = json;
+                    _progressWin.Show(view);
+                }
+                return true;
             }
-            return true;
         }
 
         _progressWin?.CloseByCode();
@@ -106,7 +123,7 @@ public sealed class HealthScreens
         }
         _doneWin = new CheckDoneWindow(p, Icon);
         _doneWin.Closed += (_, _) => _doneWin = null;
-        _doneWin.ShowFocused();
+        _doneWin.ShowOnTop();
         return true;
     }
 

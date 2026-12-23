@@ -428,3 +428,62 @@ public class HealthProgressTests
         Assert.Equal("Was missing. Installing version 25.8.840…", HealthText.LineInstalling(FixReason.Missing, "25.8.840"));
     }
 }
+
+public class ProgressPacerTests
+{
+    private static HealthProgress Real(params ProgressStep[] steps)
+    {
+        var p = new HealthProgress { ShowToUser = true };
+        int n = 0;
+        foreach (var s in steps)
+        {
+            n++;
+            p.Items.Add(new ProgressItem
+            {
+                Key = $"a{n}", Name = $"App {n}", Step = s,
+                Result = s == ProgressStep.Done ? new HealthItem { Key = $"a{n}", Name = $"App {n}", Status = ItemStatus.Ok } : null,
+            });
+        }
+        p.Finished = steps.All(s => s == ProgressStep.Done);
+        return p;
+    }
+
+    [Fact]
+    public void Reveals_finished_rows_one_at_a_time()
+    {
+        var real = Real(ProgressStep.Done, ProgressStep.Done, ProgressStep.Done, ProgressStep.Done);
+        var v0 = ProgressPacer.View(real, 0);
+        Assert.False(v0.Finished);
+        Assert.Equal(new[] { ProgressStep.Checking, ProgressStep.Pending, ProgressStep.Pending, ProgressStep.Pending }, v0.Items.Select(i => i.Step));
+        Assert.Null(v0.Items[0].Result);
+
+        var v2 = ProgressPacer.View(real, 2);
+        Assert.Equal(new[] { ProgressStep.Done, ProgressStep.Done, ProgressStep.Checking, ProgressStep.Pending }, v2.Items.Select(i => i.Step));
+        Assert.Equal(3, v2.StepNumber);
+
+        var v4 = ProgressPacer.View(real, 4);
+        Assert.True(v4.Finished);
+        Assert.All(v4.Items, i => Assert.NotNull(i.Result));
+    }
+
+    [Fact]
+    public void Shows_one_spinner_while_the_real_check_is_still_running()
+    {
+        var real = Real(ProgressStep.Done, ProgressStep.Done, ProgressStep.Installing, ProgressStep.Pending);
+        var v1 = ProgressPacer.View(real, 1);
+        Assert.Equal(new[] { ProgressStep.Done, ProgressStep.Checking, ProgressStep.Pending, ProgressStep.Pending }, v1.Items.Select(i => i.Step));
+
+        var v2 = ProgressPacer.View(real, 2);
+        Assert.Equal(new[] { ProgressStep.Done, ProgressStep.Done, ProgressStep.Installing, ProgressStep.Pending }, v2.Items.Select(i => i.Step));
+        Assert.False(v2.Finished);
+    }
+
+    [Fact]
+    public void Does_not_change_the_real_progress()
+    {
+        var real = Real(ProgressStep.Done, ProgressStep.Done);
+        ProgressPacer.View(real, 0);
+        Assert.All(real.Items, i => Assert.Equal(ProgressStep.Done, i.Step));
+        Assert.Equal(2, ProgressPacer.DoneCount(real));
+    }
+}

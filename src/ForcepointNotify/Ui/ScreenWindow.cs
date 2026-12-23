@@ -94,6 +94,25 @@ public class ScreenWindow : Window
         Activate();
     }
 
+    /// <summary>
+    /// For a window the user asked for from another app (Company Portal): Windows won't let a background program take
+    /// the focus, so Activate() alone leaves it flashing on the taskbar. Topmost puts it in front anyway; it then stays
+    /// above other windows until it closes (it can still be moved or hidden).
+    /// </summary>
+    public void ShowOnTop()
+    {
+        ShowActivated = true;
+        Topmost = true;
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero) SetForegroundWindow(hwnd);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
+
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 }
